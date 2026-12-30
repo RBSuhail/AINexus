@@ -7,6 +7,7 @@ from app.core.chat import ChatDelta, ChatProvider, ChatRequest, ChatResult, Chat
 from app.core.errors import NotFound, Unauthorized, Unavailable, UpstreamFailure
 from app.core.provider_config import GatewayPrincipal
 from app.repositories.routing import RoutingRepository
+from app.services.gateway_limits import GatewayRateLimiter
 from app.services.live_models import LiveModelService
 from app.services.routing import AUTO_MODEL
 from app.utils.time import utcnow
@@ -18,10 +19,12 @@ class ChatService:
         providers: Mapping[str, ChatProvider],
         live: LiveModelService | None = None,
         routing: RoutingRepository | None = None,
+        limiter: GatewayRateLimiter | None = None,
     ) -> None:
         self._providers = providers
         self._live = live
         self._routing = routing
+        self._limiter = limiter
 
     async def list_models(self, principal: GatewayPrincipal) -> list[tuple[str, str, int]]:
         models = [(model, "ai-nexus", 0) for model in self._providers]
@@ -44,6 +47,7 @@ class ChatService:
         project = await self._routing.for_key(principal) if self._routing else None
         if self._routing is not None and project is None:
             raise Unauthorized("Invalid API key")
+        limit = project.requests_per_minute if project else None
         primary = request.model
         fallback = None
         if primary == AUTO_MODEL:
@@ -62,6 +66,8 @@ class ChatService:
             else:
                 events = _try_fallback(events, backup, replace(request, model=fallback))
 
+        if self._limiter is not None:
+            await self._limiter.acquire(principal, limit)
         return ChatRun(
             id=f"chatcmpl-{uuid4().hex}",
             created=int(utcnow().timestamp()),

@@ -24,6 +24,8 @@ class Settings(BaseSettings):
     jwt_issuer: str = "ai-nexus"
     refresh_cookie_secure: bool = True
     provider_encryption_key: SecretStr | None = None
+    redis_url: SecretStr = SecretStr("redis://127.0.0.1:6379/0")
+    gateway_requests_per_minute: int = Field(default=0, ge=0)
     cors_origins: list[str] = ["http://localhost:5173"]
 
     @model_validator(mode="after")

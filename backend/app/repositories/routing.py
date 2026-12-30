@@ -51,6 +51,15 @@ class RoutingRepository:
             col(Project.organization_id).in_(self._manageable(organization_id, user_id)),
         )
 
+    async def save_rate_limit(
+        self, organization_id: UUID, project_id: UUID, user_id: UUID, limit: int | None
+    ) -> Project | None:
+        return await self._session.scalar(
+            self._scoped_update(organization_id, project_id, user_id)
+            .values(requests_per_minute=limit)
+            .returning(Project)
+        )
+
     async def for_key(self, principal: GatewayPrincipal) -> Project | None:
         return await self._session.scalar(
             select(Project)

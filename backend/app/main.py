@@ -1,10 +1,13 @@
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager
 
 import httpx
 from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from redis.asyncio import Redis
+from redis.asyncio.retry import Retry
+from redis.backoff import NoBackoff
 
 from app.api.gateway.routes import router as gateway_router
 from app.api.health import router as health_router
@@ -16,11 +19,20 @@ from app.http.errors import service_error, validation_error
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    async with httpx.AsyncClient(
-        timeout=httpx.Timeout(60, connect=5, write=10, pool=5),
-        trust_env=False,
-    ) as client:
-        app.state.provider_http = client
+    settings = get_settings()
+    async with AsyncExitStack() as stack:
+        app.state.provider_http = await stack.enter_async_context(
+            httpx.AsyncClient(timeout=httpx.Timeout(60, connect=5, write=10, pool=5), trust_env=False)
+        )
+        app.state.gateway_redis = await stack.enter_async_context(
+            Redis.from_url(
+                settings.redis_url.get_secret_value(),
+                socket_connect_timeout=1,
+                socket_timeout=1,
+                retry=Retry(NoBackoff(), 0),
+                protocol=2,
+            )
+        )
         yield
 
 

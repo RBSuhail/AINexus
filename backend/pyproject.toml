@@ -15,6 +15,7 @@ dependencies = [
   "email-validator>=2.2,<3",
   "sqlmodel>=0.0.22,<0.1",
   "cryptography>=45,<54",
+  "redis>=6,<9",
 ]
 
 [dependency-groups]

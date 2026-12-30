@@ -5,6 +5,7 @@ from fastapi.responses import JSONResponse
 from app.core.errors import (
     Conflict,
     Forbidden,
+    GatewayThrottled,
     InvalidChatRequest,
     LoginThrottled,
     NotFound,
@@ -20,6 +21,7 @@ ERROR_STATUS = {
     NotFound: 404,
     Conflict: 409,
     LoginThrottled: 429,
+    GatewayThrottled: 429,
     Unavailable: 503,
     UpstreamFailure: 502,
     InvalidChatRequest: 400,
@@ -31,6 +33,12 @@ async def service_error(request: Request, exc: ServiceError) -> JSONResponse:
         status = ERROR_STATUS[type(exc)]
         if isinstance(exc, Unauthorized):
             return gateway_error(401, "Invalid API key", "invalid_api_key")
+        if isinstance(exc, GatewayThrottled):
+            response = gateway_error(429, str(exc), "rate_limit_exceeded")
+            response.headers["Retry-After"] = str(exc.retry_after)
+            return response
+        if isinstance(exc, Unavailable):
+            return gateway_error(503, str(exc), "gateway_unavailable")
         if isinstance(exc, NotFound):
             return gateway_error(404, "Model not found", "model_not_found")
         if isinstance(exc, InvalidChatRequest):

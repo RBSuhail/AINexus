@@ -60,3 +60,15 @@ class RoutingService:
             raise NotFound("Project not found")
         await self._transaction.commit()
         return project
+
+    async def save_rate_limit(
+        self, organization_id: UUID, project_id: UUID, user_id: UUID, limit: int | None
+    ) -> Project:
+        await self._organizations.require_membership(
+            organization_id, user_id, allowed_roles=KEY_MANAGERS
+        )
+        project = await self._routing.save_rate_limit(organization_id, project_id, user_id, limit)
+        if project is None:
+            raise NotFound("Project not found")
+        await self._transaction.commit()
+        return project

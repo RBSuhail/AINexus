@@ -1,12 +1,22 @@
 from typing import Self
 
-from pydantic import model_validator
+from pydantic import StrictInt, model_validator
 from sqlmodel import Field, SQLModel
 
 
 class RoutingPolicy(SQLModel, extra="forbid"):
     primary_model: str | None = Field(default=None, min_length=1, max_length=120)
     fallback_model: str | None = Field(default=None, min_length=1, max_length=120)
+
+
+class RoutingPolicyOut(RoutingPolicy):
+    requests_per_minute: int = Field(ge=0)
+    rate_limit_override: int | None
+    default_requests_per_minute: int = Field(ge=0)
+
+
+class RateLimitSave(SQLModel, extra="forbid"):
+    requests_per_minute: StrictInt | None = Field(ge=0, le=2_147_483_647)
 
 
 class RoutingPolicySave(RoutingPolicy):

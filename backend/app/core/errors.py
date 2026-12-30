@@ -32,6 +32,12 @@ class InvalidChatRequest(ServiceError):
     pass
 
 
+class GatewayThrottled(ServiceError):
+    def __init__(self, retry_after: int) -> None:
+        super().__init__("Project request limit exceeded")
+        self.retry_after = retry_after
+
+
 class UpstreamFailure(ServiceError):
     def __init__(
         self,

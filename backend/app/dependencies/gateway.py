@@ -12,6 +12,7 @@ from app.repositories.provider_configs import ProviderConfigRepository
 from app.repositories.routing import RoutingRepository
 from app.services.api_keys import ApiKeyService, GatewayAuthService
 from app.services.chat import ChatService
+from app.services.gateway_limits import GatewayRateLimiter
 from app.services.live_models import LiveModelService
 from app.services.provider_configs import ProviderConfigService
 from app.services.routing import RoutingService
@@ -89,10 +90,15 @@ async def get_routing_service(
 
 
 async def get_chat_service(
+    request: Request,
     session: GatewaySession,
+    settings: AppSettings,
     live: Annotated[LiveModelService, Depends(get_live_model_service)],
 ) -> ChatService:
-    return ChatService({MOCK_MODEL: MockChatProvider()}, live, RoutingRepository(session))
+    limiter = GatewayRateLimiter(
+        getattr(request.app.state, "gateway_redis", None), settings.gateway_requests_per_minute
+    )
+    return ChatService({MOCK_MODEL: MockChatProvider()}, live, RoutingRepository(session), limiter)
 
 
 Routing = Annotated[RoutingService, Depends(get_routing_service)]
