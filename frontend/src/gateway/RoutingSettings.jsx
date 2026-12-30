@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Alert, Button, Paper, Select, Stack, Text, Title } from '@mantine/core';
+import { Alert, Button, Divider, Paper, Select, Stack, Text, TextInput, Title } from '@mantine/core';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { errorMessage, SessionExpired } from '../session.js';
 
@@ -48,6 +48,50 @@ function RoutingForm({ policy, models, save }) {
   );
 }
 
+function RateLimitForm({ policy, save }) {
+  const [limit, setLimit] = useState(String(policy.rate_limit_override ?? ''));
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState('');
+  const amount = limit === '' ? null : Number(limit);
+  const valid = amount === null || (Number.isInteger(amount) && amount >= 0 && amount <= 2147483647);
+  const current = policy.requests_per_minute;
+
+  async function submit(event) {
+    event.preventDefault();
+    if (!valid) return;
+    setPending(true);
+    setError('');
+    try {
+      await save({ requests_per_minute: amount });
+    } catch (error) {
+      if (!(error instanceof SessionExpired)) {
+        setError(errorMessage(error, 'Could not save the chat rate limit.'));
+      }
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <form onSubmit={submit}>
+      <Stack>
+        <Title order={4}>Chat rate limit</Title>
+        <Text size="sm">
+          {current > 0
+            ? `${current} requests per minute shared by all project keys.`
+            : 'Current limit: Off.'}
+        </Text>
+        <TextInput label="Requests per minute" type="number" min={0} max={2147483647} step={1}
+          value={limit} onChange={(event) => setLimit(event.currentTarget.value)}
+          placeholder="Use server default" disabled={pending}
+          description={`Enter 0 to turn off the limit. Leave blank to use the server default (${policy.default_requests_per_minute || 'off'}).`} />
+        {error && <Alert color="red" role="alert">{error}</Alert>}
+        <Button type="submit" loading={pending} disabled={!valid}>Save rate limit</Button>
+      </Stack>
+    </form>
+  );
+}
+
 export default function RoutingSettings({ path, userId, organizationId, request, onSignOut }) {
   const queryClient = useQueryClient();
   const queryKey = ['routing-policy', userId, path];
@@ -69,7 +113,22 @@ export default function RoutingSettings({ path, userId, organizationId, request,
   async function save(url, data) {
     try {
       const saved = await request({ url, method: 'put', data });
-      queryClient.setQueryData(queryKey, saved);
+      queryClient.setQueryData(queryKey, (current) => {
+        if (!current) return saved;
+        if (url === path) {
+          return {
+            ...current,
+            primary_model: saved.primary_model,
+            fallback_model: saved.fallback_model,
+          };
+        }
+        return {
+          ...current,
+          requests_per_minute: saved.requests_per_minute,
+          rate_limit_override: saved.rate_limit_override,
+          default_requests_per_minute: saved.default_requests_per_minute,
+        };
+      });
     } catch (error) {
       if (error instanceof SessionExpired) onSignOut();
       throw error;
@@ -97,8 +156,13 @@ export default function RoutingSettings({ path, userId, organizationId, request,
           </Alert>
         )}
         {policy.data && (
-          <RoutingForm key={JSON.stringify(policy.data)}
-            policy={policy.data} models={models} save={(data) => save(path, data)} />
+          <>
+            <RoutingForm key={JSON.stringify([policy.data.primary_model, policy.data.fallback_model])}
+              policy={policy.data} models={models} save={(data) => save(path, data)} />
+            <Divider />
+            <RateLimitForm key={policy.data.rate_limit_override ?? 'default'}
+              policy={policy.data} save={(data) => save(`${path}/rate-limit`, data)} />
+          </>
         )}
       </Stack>
     </Paper>

@@ -95,6 +95,10 @@ An organization owner or admin can enter an OpenAI, Anthropic, Gemini, or Groq A
 
 Owners and admins can also list configurations with `GET /api/v1/organizations/{organization_id}/providers` and save them with `PUT /api/v1/organizations/{organization_id}/providers/{provider}`. Submit the upstream `model`, the `enabled` flag, and an `api_key` when creating or rotating a credential.
 
-## Project routing
+## Project routing and rate limits
 
 Organization owners and admins can choose a primary model and an optional fallback under **Project routing**. In the playground, reload the model list and select `nexus-auto`. API clients can send `"model": "nexus-auto"` to the chat endpoint. The gateway tries the fallback once on network errors, timeouts, upstream rate limits, provider quota or billing errors, or upstream server errors before the first response event. Successful routed responses use the `nexus-auto` alias.
+
+Organization owners and admins can set a project's **Chat rate limit** under **Project routing**. Enter a positive requests-per-minute limit, enter `0` to turn it off for the project, or leave it empty to inherit the server default. Set the optional server default with `GATEWAY_REQUESTS_PER_MINUTE` in `backend/.env`. Project changes take effect on subsequent requests.
+
+To enforce limits locally, start Redis with `docker compose up -d redis`. Set `REDIS_URL` if Redis is hosted elsewhere. All gateway instances must use the same Redis database and server default. All project keys share a 60-second window, and a fallback counts as part of the original request. Requests over the limit return HTTP 429 with `Retry-After`. If Redis is unavailable while a limit is enabled, chat requests return HTTP 503.
