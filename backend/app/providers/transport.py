@@ -105,6 +105,7 @@ async def _response_failure(response: httpx.Response) -> UpstreamFailure:
         return UpstreamFailure(
             "The provider reported an API quota or billing limit. Check the provider project's billing and usage limits.",
             "upstream_quota_exceeded",
+            retryable=True,
         )
     details = STATUS_ERRORS.get(response.status_code)
     if details:
