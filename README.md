@@ -50,7 +50,7 @@ bun run build
 | `app/database` | PostgreSQL connection configuration, async sessions, and the transaction interface |
 | `app/core` and `app/utils` | Settings, shared roles and errors, and security and time helpers |
 
-SQLModel is the shared modeling API for database tables and HTTP schemas. Organization and project models declare their fields directly. Public schemas expose the fields each endpoint returns. Routes receive their services through FastAPI dependency providers. Constructors make the service and repository dependencies explicit. Each request shares one async session across its repositories. Services decide when to commit or roll back. Project and invitation queries include the caller's identity when authorizing writes.
+SQLModel is the shared modeling API for database tables and HTTP schemas. Alembic revisions apply database changes. The SQLModel table names and constraints describe the target schema for ORM queries and Alembic comparisons. Organization and project models declare their fields directly. Public schemas expose the fields each endpoint returns. Routes receive their services through FastAPI dependency providers. Constructors make the service and repository dependencies explicit. Each request shares one async session across its repositories. Services decide when to commit or roll back. Project and invitation queries include the caller's identity when authorizing writes.
 
 ## Current API
 
@@ -63,3 +63,34 @@ SQLModel is the shared modeling API for database tables and HTTP schemas. Organi
 - `GET /health/live` and `GET /health/ready` report process liveness and database readiness.
 
 Login allows up to five attempts per email and 30 per client address in a five-minute window. Behind a reverse proxy, configure Uvicorn to trust forwarded addresses only from that proxy. Serve the UI and API from the same HTTPS origin and keep `REFRESH_COOKIE_SECURE=true` outside local HTTP development.
+
+
+## Offline gateway
+
+Organization owners and admins can issue, list, and revoke project keys in the workspace. A key secret is displayed once. Use it in the playground or pass it as the bearer credential to the gateway. The key determines the organization and project for the request.
+
+`POST /api/v1/organizations/{organization_id}/projects/{project_id}/api-keys` issues a key. `GET` on the same path lists key metadata. `DELETE /api/v1/organizations/{organization_id}/projects/{project_id}/api-keys/{key_id}` revokes a key.
+
+The local `nexus-mock` model returns deterministic text without a network provider. It supports text chat and server-sent events through `POST /v1/chat/completions`. Mock usage counts whitespace-separated tokens for development purposes.
+
+```bash
+curl --no-buffer http://localhost:8000/v1/chat/completions \
+  -H "Authorization: Bearer $NEXUS_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"model":"nexus-mock","messages":[{"role":"user","content":"Hello"}],"stream":true}'
+```
+
+
+## Opt-in live providers
+
+The gateway defaults to `nexus-mock`. To configure OpenAI or Anthropic, first set a persistent Fernet key as `PROVIDER_ENCRYPTION_KEY` in the backend's secret configuration. Generate it once and keep it with your other deployment secrets. For a local shell, run this from `backend` before starting the server.
+
+```bash
+export PROVIDER_ENCRYPTION_KEY="$(uv run python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())')"
+```
+
+An organization owner or admin can enter a provider key and upstream model under **Live providers**. Saving a new configuration leaves live calls disabled unless **Enable** is selected. Provider credentials are encrypted before storage and excluded from HTTP responses. To change the configuration without replacing the key, leave the key field blank.
+
+`GET /v1/models` lists `nexus-mock` and the enabled model IDs for the organization that owns the bearer project key. Live aliases are `openai/<model>` and `anthropic/<model>`. Use one of those aliases in a chat request or select it after **Load models** in the playground. Live requests send the conversation to the selected provider and use the configured provider account.
+
+Owners and admins can also list configurations with `GET /api/v1/organizations/{organization_id}/providers` and save them with `PUT /api/v1/organizations/{organization_id}/providers/{provider}`. Submit the upstream `model`, the `enabled` flag, and an `api_key` when creating or rotating a credential.

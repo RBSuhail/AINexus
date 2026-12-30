@@ -6,6 +6,9 @@ import {
 import { notifications } from '@mantine/notifications';
 import { IconLogout } from '@tabler/icons-react';
 import { errorMessage, SessionExpired, signOut, workspaceRequest } from './session.js';
+import ApiKeys from './gateway/ApiKeys.jsx';
+import Playground from './gateway/Playground.jsx';
+import ProviderSettings from './gateway/ProviderSettings.jsx';
 
 function WorkspaceForm({ label, button, onSubmit, type = 'text', maxLength = 120 }) {
   const [busy, setBusy] = useState(false);
@@ -69,6 +72,7 @@ function InvitationForm({ organization, createInvitation }) {
 export default function Workspace({ userId, onSignOut }) {
   const selectionKey = `nexus_organization_${userId}`;
   const [selectedId, setSelectedId] = useState(() => sessionStorage.getItem(selectionKey));
+  const [selectedProjectId, setSelectedProjectId] = useState(null);
   const [organizations, setOrganizations] = useState(null);
   const [projects, setProjects] = useState({ organizationId: null, items: null });
   const [organizationError, setOrganizationError] = useState('');
@@ -80,7 +84,7 @@ export default function Workspace({ userId, onSignOut }) {
   const organizationId = organization?.id;
   const projectPath = organizationId ? `/organizations/${organizationId}/projects` : null;
   const canCreateProject = ['owner', 'admin', 'developer'].includes(organization?.role);
-  const canInvite = ['owner', 'admin'].includes(organization?.role);
+  const isOrganizationAdministrator = ['owner', 'admin'].includes(organization?.role);
 
   const request = useCallback((options) => workspaceRequest(userId, options), [userId]);
   const handleError = useCallback((error, showError) => {
@@ -113,6 +117,7 @@ export default function Workspace({ userId, onSignOut }) {
 
   function selectOrganization(id) {
     sessionStorage.setItem(selectionKey, id);
+    setSelectedProjectId(null);
     setProjects({ organizationId: null, items: null });
     setProjectError(null);
     setSelectedId(id);
@@ -146,6 +151,8 @@ export default function Workspace({ userId, onSignOut }) {
   }
 
   const visibleProjects = projects.organizationId === organization?.id ? projects.items : null;
+  const activeProject = visibleProjects?.find((project) => project.id === selectedProjectId)
+    ?? visibleProjects?.[0];
   return (
     <AppShell header={{ height: 56 }} padding={{ base: 'sm', sm: 'lg' }}>
       <AppShell.Header>
@@ -191,6 +198,10 @@ export default function Workspace({ userId, onSignOut }) {
                       />
                     </Stack>
                   </Paper>
+                  {organization && isOrganizationAdministrator && (
+                    <ProviderSettings key={organization.id} userId={userId} organizationId={organization.id}
+                      request={request} onSignOut={onSignOut} />
+                  )}
                   <Paper withBorder p="lg">
                     <Stack>
                       <Title order={3}>Join an organization</Title>
@@ -218,7 +229,18 @@ export default function Workspace({ userId, onSignOut }) {
                           </Alert>
                         ) : visibleProjects === null ? <Loader aria-label="Loading projects" /> : (
                           visibleProjects.length ? (
-                            <List>{visibleProjects.map(({ id, name }) => <List.Item key={id}>{name}</List.Item>)}</List>
+                            <List>
+                              {visibleProjects.map(({ id, name }) => (
+                                <List.Item key={id}>
+                                  <Button variant={id === activeProject?.id ? 'light' : 'subtle'} size="xs"
+                                    aria-pressed={id === activeProject?.id} maw="100%"
+                                    styles={{ label: { display: 'block', overflow: 'hidden', textOverflow: 'ellipsis' } }}
+                                    onClick={() => setSelectedProjectId(id)}>
+                                    {name}
+                                  </Button>
+                                </List.Item>
+                              ))}
+                            </List>
                           ) : <Text c="dimmed">No projects yet.</Text>
                         )}
                         {canCreateProject && visibleProjects !== null && (
@@ -230,7 +252,16 @@ export default function Workspace({ userId, onSignOut }) {
                         )}
                       </Stack>
                     </Paper>
-                    {canInvite && (
+                    {activeProject && (
+                      <Stack key={activeProject.id}>
+                        {isOrganizationAdministrator && (
+                          <ApiKeys userId={userId} path={`${projectPath}/${activeProject.id}/api-keys`}
+                            request={request} onSignOut={onSignOut} />
+                        )}
+                        <Playground />
+                      </Stack>
+                    )}
+                    {isOrganizationAdministrator && (
                       <InvitationForm
                         key={organization.id} organization={organization}
                         createInvitation={(data) => mutate(`/organizations/${organization.id}/invitations`, data)}
