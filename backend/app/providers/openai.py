@@ -12,6 +12,8 @@ DEFAULT_MAX_TOKENS = 512
 
 
 class OpenAIChatProvider:
+    chat_url = OPENAI_CHAT_URL
+
     def __init__(self, transport: ProviderTransport, model: str, key: SecretStr) -> None:
         self._transport = transport
         self._model = model
@@ -30,7 +32,7 @@ class OpenAIChatProvider:
         }
         finish_reason: FinishReason | None = None
         usage = None
-        async with aclosing(self._transport.events(OPENAI_CHAT_URL, headers, payload)) as events:
+        async with aclosing(self._transport.events(self.chat_url, headers, payload)) as events:
             async for event in events:
                 if event is None:
                     if finish_reason is None:

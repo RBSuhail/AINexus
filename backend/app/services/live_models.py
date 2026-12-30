@@ -7,6 +7,8 @@ from app.core.errors import NotFound, Unavailable
 from app.core.provider_config import GatewayPrincipal, ProviderName
 from app.database.transaction import Transaction
 from app.providers.anthropic import AnthropicChatProvider
+from app.providers.gemini import GeminiChatProvider
+from app.providers.groq import GroqChatProvider
 from app.providers.openai import OpenAIChatProvider
 from app.providers.transport import ProviderTransport
 from app.repositories.provider_configs import ProviderConfigRepository
@@ -15,6 +17,8 @@ from app.utils.provider_credentials import ProviderCipher
 ADAPTERS: dict[ProviderName, Callable[[ProviderTransport, str, SecretStr], ChatProvider]] = {
     ProviderName.OPENAI: OpenAIChatProvider,
     ProviderName.ANTHROPIC: AnthropicChatProvider,
+    ProviderName.GEMINI: GeminiChatProvider,
+    ProviderName.GROQ: GroqChatProvider,
 }
 
 

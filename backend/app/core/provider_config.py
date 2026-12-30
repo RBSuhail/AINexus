@@ -6,6 +6,8 @@ from uuid import UUID
 class ProviderName(StrEnum):
     OPENAI = "openai"
     ANTHROPIC = "anthropic"
+    GEMINI = "gemini"
+    GROQ = "groq"
 
 
 @dataclass(frozen=True, slots=True)

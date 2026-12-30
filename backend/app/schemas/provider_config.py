@@ -15,7 +15,7 @@ class ProviderConfigSave(SQLModel, extra="forbid", hide_input_in_errors=True):
             strip_whitespace=True,
             min_length=1,
             max_length=100,
-            pattern=r"^[A-Za-z0-9][A-Za-z0-9_.:-]*$",
+            pattern=r"^[A-Za-z0-9][A-Za-z0-9_./:-]*$",
         ),
     ]
     enabled: bool = False

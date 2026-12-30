@@ -74,6 +74,16 @@ class ProviderTransport:
                         if not isinstance(decoded, dict):
                             raise UpstreamFailure()
                         yield decoded
+                if data:
+                    event = "\n".join(data)
+                    if event == "[DONE]":
+                        yield None
+                        return
+                    decoded = loads(event)
+                    if not isinstance(decoded, dict):
+                        raise UpstreamFailure()
+                    yield decoded
+                yield None
         except httpx.TimeoutException:
             raise UpstreamFailure("The provider timed out.", "upstream_timeout") from None
         except httpx.NetworkError:
