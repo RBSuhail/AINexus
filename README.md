@@ -83,14 +83,14 @@ curl --no-buffer http://localhost:8000/v1/chat/completions \
 
 ## Opt-in live providers
 
-The gateway defaults to `nexus-mock`. To configure OpenAI or Anthropic, first set a persistent Fernet key as `PROVIDER_ENCRYPTION_KEY` in the backend's secret configuration. Generate it once and keep it with your other deployment secrets. For a local shell, run this from `backend` before starting the server.
+The gateway defaults to `nexus-mock`. To configure a live provider, first set a persistent Fernet key as `PROVIDER_ENCRYPTION_KEY` in the backend's secret configuration. Generate it once and keep it with your other deployment secrets. For a local shell, run this from `backend` before starting the server.
 
 ```bash
 export PROVIDER_ENCRYPTION_KEY="$(uv run python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())')"
 ```
 
-An organization owner or admin can enter a provider key and upstream model under **Live providers**. Saving a new configuration leaves live calls disabled unless **Enable** is selected. Provider credentials are encrypted before storage and excluded from HTTP responses. To change the configuration without replacing the key, leave the key field blank.
+An organization owner or admin can enter an OpenAI, Anthropic, Gemini, or Groq API key and upstream model under **Live providers**. Saving a new configuration leaves live calls disabled unless **Enable** is selected. Provider credentials are encrypted before storage and excluded from HTTP responses. To change the configuration without replacing the key, leave the key field blank.
 
-`GET /v1/models` lists `nexus-mock` and the enabled model IDs for the organization that owns the bearer project key. Live aliases are `openai/<model>` and `anthropic/<model>`. Use one of those aliases in a chat request or select it after **Load models** in the playground. Live requests send the conversation to the selected provider and use the configured provider account.
+`GET /v1/models` lists `nexus-mock` and the enabled model IDs for the organization that owns the bearer project key. Live aliases are `openai/<model>`, `anthropic/<model>`, `gemini/<model>`, and `groq/<model>`. Use one of those aliases in a chat request or select it after **Load models** in the playground. Live requests send the conversation to the selected provider and use the configured provider account.
 
 Owners and admins can also list configurations with `GET /api/v1/organizations/{organization_id}/providers` and save them with `PUT /api/v1/organizations/{organization_id}/providers/{provider}`. Submit the upstream `model`, the `enabled` flag, and an `api_key` when creating or rotating a credential.

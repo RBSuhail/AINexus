@@ -8,6 +8,8 @@ import { errorMessage, SessionExpired } from '../session.js';
 const PROVIDERS = [
   { id: 'openai', label: 'OpenAI' },
   { id: 'anthropic', label: 'Anthropic' },
+  { id: 'gemini', label: 'Gemini' },
+  { id: 'groq', label: 'Groq' },
 ];
 
 function ProviderForm({ provider, configuration, available, save }) {
