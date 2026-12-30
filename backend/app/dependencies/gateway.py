@@ -9,10 +9,12 @@ from app.providers.mock import MOCK_MODEL, MockChatProvider
 from app.providers.transport import ProviderTransport
 from app.repositories.api_keys import ApiKeyRepository
 from app.repositories.provider_configs import ProviderConfigRepository
+from app.repositories.routing import RoutingRepository
 from app.services.api_keys import ApiKeyService, GatewayAuthService
 from app.services.chat import ChatService
 from app.services.live_models import LiveModelService
 from app.services.provider_configs import ProviderConfigService
+from app.services.routing import RoutingService
 from app.utils.provider_credentials import ProviderCipher
 
 # The gateway authenticates before sending any frames and releases the session before streaming.
@@ -78,10 +80,21 @@ async def get_live_model_service(
     return LiveModelService(ProviderConfigRepository(session), cipher, transport, session)
 
 
+async def get_routing_service(
+    session: Session,
+    organizations: Organizations,
+    providers: Annotated[ProviderConfigRepository, Depends(get_provider_repository)],
+) -> RoutingService:
+    return RoutingService(RoutingRepository(session), providers, organizations, session)
+
+
 async def get_chat_service(
     live: Annotated[LiveModelService, Depends(get_live_model_service)],
 ) -> ChatService:
     return ChatService({MOCK_MODEL: MockChatProvider()}, live)
+
+
+Routing = Annotated[RoutingService, Depends(get_routing_service)]
 
 
 Chat = Annotated[ChatService, Depends(get_chat_service)]

@@ -14,6 +14,9 @@ class Project(SQLModel, table=True):
         UniqueConstraint("organization_id", "id", name="uq_projects_organization_id_id"),
     )
 
+    primary_model: str | None = Field(default=None, max_length=120)
+    fallback_model: str | None = Field(default=None, max_length=120)
+
     name: str = Field(max_length=120)
     id: UUID = Field(default_factory=uuid4, primary_key=True)
     organization_id: UUID = Field(foreign_key="organizations.id", index=True, ondelete="CASCADE")
