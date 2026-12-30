@@ -4,7 +4,9 @@ from sqlalchemy import Select, Update, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import col
 
+from app.core.provider_config import GatewayPrincipal
 from app.core.roles import KEY_MANAGERS
+from app.models.api_key import ApiKey
 from app.models.organization import Membership
 from app.models.project import Project
 
@@ -47,4 +49,17 @@ class RoutingRepository:
         return update(Project).where(
             col(Project.id) == project_id,
             col(Project.organization_id).in_(self._manageable(organization_id, user_id)),
+        )
+
+    async def for_key(self, principal: GatewayPrincipal) -> Project | None:
+        return await self._session.scalar(
+            select(Project)
+            .join(ApiKey, col(ApiKey.project_id) == col(Project.id))
+            .where(
+                col(Project.id) == principal.project_id,
+                col(Project.organization_id) == principal.organization_id,
+                col(ApiKey.organization_id) == principal.organization_id,
+                col(ApiKey.id) == principal.key_id,
+                col(ApiKey.revoked_at).is_(None),
+            )
         )

@@ -87,5 +87,5 @@ class GatewayAuthService:
         if secret and len(secret) == TOKEN_LENGTH and secret.startswith(KEY_PREFIX):
             key = await self._keys.find_active(token_digest(secret))
             if key is not None:
-                return GatewayPrincipal(key.id, key.organization_id)
+                return GatewayPrincipal(key.id, key.organization_id, key.project_id)
         raise Unauthorized("Invalid API key")

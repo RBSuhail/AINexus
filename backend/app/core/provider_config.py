@@ -14,3 +14,4 @@ class ProviderName(StrEnum):
 class GatewayPrincipal:
     key_id: UUID
     organization_id: UUID
+    project_id: UUID

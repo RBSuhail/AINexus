@@ -37,6 +37,9 @@ class UpstreamFailure(ServiceError):
         self,
         message: str = "The upstream provider could not complete the request",
         code: str = "upstream_error",
+        *,
+        retryable: bool = False,
     ) -> None:
         super().__init__(message)
         self.code = code
+        self.retryable = retryable

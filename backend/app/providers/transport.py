@@ -85,10 +85,14 @@ class ProviderTransport:
                     yield decoded
                 yield None
         except httpx.TimeoutException:
-            raise UpstreamFailure("The provider timed out.", "upstream_timeout") from None
+            raise UpstreamFailure(
+                "The provider timed out.", "upstream_timeout", retryable=True
+            ) from None
         except httpx.NetworkError:
             raise UpstreamFailure(
-                "The gateway could not connect to the provider.", "upstream_connection_failed"
+                "The gateway could not connect to the provider.",
+                "upstream_connection_failed",
+                retryable=True,
             ) from None
         except (httpx.HTTPError, JSONDecodeError):
             raise UpstreamFailure() from None
@@ -103,7 +107,9 @@ async def _response_failure(response: httpx.Response) -> UpstreamFailure:
             "upstream_quota_exceeded",
         )
     details = STATUS_ERRORS.get(response.status_code)
-    return UpstreamFailure(*details) if details else UpstreamFailure()
+    if details:
+        return UpstreamFailure(*details, retryable=response.status_code == 429)
+    return UpstreamFailure(retryable=response.status_code >= 500)
 
 
 async def _has_quota_error(response: httpx.Response) -> bool:

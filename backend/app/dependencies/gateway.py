@@ -89,9 +89,10 @@ async def get_routing_service(
 
 
 async def get_chat_service(
+    session: GatewaySession,
     live: Annotated[LiveModelService, Depends(get_live_model_service)],
 ) -> ChatService:
-    return ChatService({MOCK_MODEL: MockChatProvider()}, live)
+    return ChatService({MOCK_MODEL: MockChatProvider()}, live, RoutingRepository(session))
 
 
 Routing = Annotated[RoutingService, Depends(get_routing_service)]
