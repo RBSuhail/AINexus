@@ -4,10 +4,12 @@ from pathlib import Path
 from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+BACKEND_ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
+
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
-        env_file=(".env", Path.home() / ".config/ai-nexus/db.env"),
+        env_file=(BACKEND_ENV_FILE, Path.home() / ".config/ai-nexus/db.env"),
         extra="ignore",
         hide_input_in_errors=True,
     )
@@ -21,6 +23,7 @@ class Settings(BaseSettings):
     jwt_secret: SecretStr = Field(min_length=32)
     jwt_issuer: str = "ai-nexus"
     refresh_cookie_secure: bool = True
+    provider_encryption_key: SecretStr | None = None
     cors_origins: list[str] = ["http://localhost:5173"]
 
     @model_validator(mode="after")

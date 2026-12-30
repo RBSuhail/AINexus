@@ -26,3 +26,17 @@ class LoginThrottled(ServiceError):
 
 class Unavailable(ServiceError):
     pass
+
+
+class InvalidChatRequest(ServiceError):
+    pass
+
+
+class UpstreamFailure(ServiceError):
+    def __init__(
+        self,
+        message: str = "The upstream provider could not complete the request",
+        code: str = "upstream_error",
+    ) -> None:
+        super().__init__(message)
+        self.code = code

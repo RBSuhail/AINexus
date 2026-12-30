@@ -1,7 +1,12 @@
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+import httpx
 from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.api.gateway.routes import router as gateway_router
 from app.api.health import router as health_router
 from app.api.v1.routes import router as v1_router
 from app.core.config import get_settings
@@ -9,18 +14,29 @@ from app.core.errors import ServiceError
 from app.http.errors import service_error, validation_error
 
 
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    async with httpx.AsyncClient(
+        timeout=httpx.Timeout(60, connect=5, write=10, pool=5),
+        trust_env=False,
+    ) as client:
+        app.state.provider_http = client
+        yield
+
+
 def create_app() -> FastAPI:
     settings = get_settings()
-    app = FastAPI(title="AI Nexus", version="0.1.0")
+    app = FastAPI(title="AI Nexus", version="0.1.0", lifespan=lifespan)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
-        allow_methods=["GET", "POST"],
+        allow_methods=["GET", "POST", "PUT", "DELETE"],
         allow_headers=["Authorization", "Content-Type"],
     )
     app.exception_handler(RequestValidationError)(validation_error)
     app.exception_handler(ServiceError)(service_error)
     app.include_router(v1_router)
+    app.include_router(gateway_router)
     app.include_router(health_router)
     return app
 

@@ -1,0 +1,41 @@
+import re
+from datetime import datetime
+from typing import Annotated
+
+from pydantic import SecretStr, StringConstraints, field_validator
+from sqlmodel import Field, SQLModel
+
+from app.core.provider_config import ProviderName
+
+
+class ProviderConfigSave(SQLModel, extra="forbid", hide_input_in_errors=True):
+    model: Annotated[
+        str,
+        StringConstraints(
+            strip_whitespace=True,
+            min_length=1,
+            max_length=100,
+            pattern=r"^[A-Za-z0-9][A-Za-z0-9_.:-]*$",
+        ),
+    ]
+    enabled: bool = False
+    api_key: SecretStr | None = Field(default=None, repr=False)
+
+    @field_validator("api_key")
+    @classmethod
+    def validate_key(cls, key: SecretStr | None) -> SecretStr | None:
+        if key is not None and re.fullmatch(r"[!-~]{8,1024}", key.get_secret_value()) is None:
+            raise ValueError("API key must contain 8 to 1024 printable characters without spaces")
+        return key
+
+
+class ProviderConfigOut(SQLModel):
+    provider: ProviderName
+    model: str
+    enabled: bool
+    updated_at: datetime
+
+
+class ProviderConfigurations(SQLModel):
+    encryption_available: bool
+    providers: list[ProviderConfigOut]
