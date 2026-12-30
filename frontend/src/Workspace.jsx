@@ -8,6 +8,7 @@ import { IconLogout } from '@tabler/icons-react';
 import { errorMessage, SessionExpired, signOut, workspaceRequest } from './session.js';
 import ApiKeys from './gateway/ApiKeys.jsx';
 import Playground from './gateway/Playground.jsx';
+import RoutingSettings from './gateway/RoutingSettings.jsx';
 import ProviderSettings from './gateway/ProviderSettings.jsx';
 
 function WorkspaceForm({ label, button, onSubmit, type = 'text', maxLength = 120 }) {
@@ -255,8 +256,13 @@ export default function Workspace({ userId, onSignOut }) {
                     {activeProject && (
                       <Stack key={activeProject.id}>
                         {isOrganizationAdministrator && (
-                          <ApiKeys userId={userId} path={`${projectPath}/${activeProject.id}/api-keys`}
-                            request={request} onSignOut={onSignOut} />
+                          <>
+                            <ApiKeys userId={userId} path={`${projectPath}/${activeProject.id}/api-keys`}
+                              request={request} onSignOut={onSignOut} />
+                            <RoutingSettings userId={userId} organizationId={organizationId}
+                              path={`${projectPath}/${activeProject.id}/routing`}
+                              request={request} onSignOut={onSignOut} />
+                          </>
                         )}
                         <Playground />
                       </Stack>

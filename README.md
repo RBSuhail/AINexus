@@ -94,3 +94,7 @@ An organization owner or admin can enter an OpenAI, Anthropic, Gemini, or Groq A
 `GET /v1/models` lists `nexus-mock` and the enabled model IDs for the organization that owns the bearer project key. Live aliases are `openai/<model>`, `anthropic/<model>`, `gemini/<model>`, and `groq/<model>`. Use one of those aliases in a chat request or select it after **Load models** in the playground. Live requests send the conversation to the selected provider and use the configured provider account.
 
 Owners and admins can also list configurations with `GET /api/v1/organizations/{organization_id}/providers` and save them with `PUT /api/v1/organizations/{organization_id}/providers/{provider}`. Submit the upstream `model`, the `enabled` flag, and an `api_key` when creating or rotating a credential.
+
+## Project routing
+
+Organization owners and admins can choose a primary model and an optional fallback under **Project routing**. In the playground, reload the model list and select `nexus-auto`. API clients can send `"model": "nexus-auto"` to the chat endpoint. The gateway tries the fallback once on network errors, timeouts, upstream rate limits, provider quota or billing errors, or upstream server errors before the first response event. Successful routed responses use the `nexus-auto` alias.
