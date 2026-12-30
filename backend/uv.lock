@@ -21,6 +21,7 @@ dependencies = [
     { name = "pydantic-settings" },
     { name = "pyjwt" },
     { name = "sqlalchemy", extra = ["asyncio"] },
+    { name = "sqlmodel" },
     { name = "uvicorn", extra = ["standard"] },
 ]
 
@@ -43,6 +44,7 @@ requires-dist = [
     { name = "pydantic-settings", specifier = ">=2.7,<3" },
     { name = "pyjwt", specifier = ">=2.10,<3" },
     { name = "sqlalchemy", extras = ["asyncio"], specifier = ">=2.0.36,<3" },
+    { name = "sqlmodel", specifier = ">=0.0.22,<0.1" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.34,<1" },
 ]
 
@@ -1264,6 +1266,20 @@ wheels = [
 [package.optional-dependencies]
 asyncio = [
     { name = "greenlet" },
+]
+
+[[package]]
+name = "sqlmodel"
+version = "0.0.59"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "pydantic" },
+    { name = "sqlalchemy" },
+    { name = "typing-extensions" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/94/04/e9a9efb41d2a62361a7297a646cf51557900073eb7e0c39c7a309ffbcbb9/sqlmodel-0.0.59.tar.gz", hash = "sha256:210ee82a6eea8bd918312f3b3cb583dc5ebbecdfb430229de6f1cc6ef6830f44", size = 103193, upload-time = "2026-12-29T23:27:19.233Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/49/de/9198464fc6917c00c4cf6adefe30e557b273174b52797af57ca442b4fb2b/sqlmodel-0.0.59-py3-none-any.whl", hash = "sha256:b5d3eaddf1bf2137544e060c041b171953ef93e1a2381eb012d627975dd5731d", size = 34064, upload-time = "2026-12-29T23:27:17.995Z" },
 ]
 
 [[package]]

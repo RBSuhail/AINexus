@@ -5,26 +5,33 @@ from sqlalchemy import pool
 from sqlalchemy.ext.asyncio import async_engine_from_config
 
 from app.core.config import get_settings
-from app.database.base import Base
+from app.database.config import async_database_url
+from app.models import metadata
 
 config = context.config
 config.set_main_option(
     "sqlalchemy.url",
-    get_settings().async_database_url().render_as_string(hide_password=False).replace("%", "%%"),
+    async_database_url(get_settings()).render_as_string(hide_password=False).replace("%", "%%"),
 )
 if config.config_file_name and config.get_section("loggers"):
     fileConfig(config.config_file_name)
-target_metadata = Base.metadata
+target_metadata = metadata
 
 
 def run_migrations_offline() -> None:
-    context.configure(url=config.get_main_option("sqlalchemy.url"), target_metadata=target_metadata, literal_binds=True)
+    context.configure(
+        url=config.get_main_option("sqlalchemy.url"),
+        target_metadata=target_metadata,
+        literal_binds=True,
+    )
     with context.begin_transaction():
         context.run_migrations()
 
 
 async def run_async_migrations() -> None:
-    engine = async_engine_from_config(config.get_section(config.config_ini_section), prefix="sqlalchemy.", poolclass=pool.NullPool)
+    engine = async_engine_from_config(
+        config.get_section(config.config_ini_section), prefix="sqlalchemy.", poolclass=pool.NullPool
+    )
     async with engine.connect() as connection:
         await connection.run_sync(do_run_migrations)
     await engine.dispose()
