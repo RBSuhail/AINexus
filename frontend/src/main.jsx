@@ -7,6 +7,8 @@ import '@mantine/core/styles.css';
 import '@mantine/notifications/styles.css';
 import App from './App.jsx';
 
+sessionStorage.removeItem('nexus_access_token');
+
 const theme = createTheme({ primaryColor: 'blue', defaultRadius: 'sm', fontFamily: 'Inter, system-ui, sans-serif' });
 const queryClient = new QueryClient();
 

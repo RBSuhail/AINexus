@@ -1,1 +1,7 @@
-.auth { min-height: 100vh; display: flex; justify-content: center; flex-direction: column; }
+.auth {
+  min-height: 100dvh;
+  display: flex;
+  justify-content: center;
+  flex-direction: column;
+  padding-block: var(--mantine-spacing-xl);
+}

@@ -1,45 +1,96 @@
-import { useState } from 'react';
-import { AppShell, Button, Container, Group, NavLink, Paper, PasswordInput, Stack, Text, TextInput, Title } from '@mantine/core';
+import { useEffect, useState } from 'react';
+import {
+  Alert, Button, Center, Container, Loader, Paper, PasswordInput, Stack, TextInput, Title,
+} from '@mantine/core';
 import { useForm } from '@mantine/form';
-import { notifications } from '@mantine/notifications';
-import axios from 'axios';
-import { IconBuilding, IconFolder, IconLogout } from '@tabler/icons-react';
+import { authenticate, errorMessage, refreshSession } from './session.js';
+import Workspace from './Workspace.jsx';
 import styles from './App.module.css';
 
-const api = axios.create({ baseURL: '/api/v1' });
+function SignIn({ onSession }) {
+  const [mode, setMode] = useState('login');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const form = useForm({
+    initialValues: { email: '', password: '' },
+    validate: {
+      email: (value) => /.+@.+\..+/.test(value) ? null : 'Enter a valid email',
+      password: (value) => value.length >= 12 ? null : 'Use at least 12 characters',
+    },
+  });
+
+  async function submit(values) {
+    setBusy(true);
+    setError('');
+    try {
+      onSession(await authenticate(mode, values));
+    } catch (error) {
+      setError(errorMessage(error, 'Authentication failed'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const loggingIn = mode === 'login';
+  return (
+    <Container size={420} className={styles.auth}>
+      <Stack gap="lg">
+        <Title order={1}>AI Nexus</Title>
+        <Paper withBorder p="xl">
+          <form onSubmit={form.onSubmit(submit)}>
+            <Stack>
+              <Title order={2}>{loggingIn ? 'Sign in' : 'Create an account'}</Title>
+              {error && <Alert color="red" role="alert">{error}</Alert>}
+              <TextInput label="Email" type="email" autoComplete="email" required {...form.getInputProps('email')} />
+              <PasswordInput
+                label="Password"
+                autoComplete={loggingIn ? 'current-password' : 'new-password'}
+                visibilityToggleButtonProps={{ "aria-label": "Toggle password visibility", tabIndex: 0 }}
+                required
+                maxLength={128}
+                {...form.getInputProps('password')}
+              />
+              <Button type="submit" loading={busy}>{loggingIn ? 'Sign in' : 'Register'}</Button>
+              <Button
+                variant="subtle" disabled={busy}
+                onClick={() => { setError(''); setMode(loggingIn ? 'register' : 'login'); }}
+              >
+                {loggingIn ? 'Create account' : 'Back to sign in'}
+              </Button>
+            </Stack>
+          </form>
+        </Paper>
+      </Stack>
+    </Container>
+  );
+}
 
 export default function App() {
-  const [token, setToken] = useState(() => sessionStorage.getItem('nexus_access_token'));
-  const [mode, setMode] = useState('login');
-  const [organization, setOrganization] = useState(null);
-  const [busy, setBusy] = useState(false);
-  const authForm = useForm({ initialValues: { email: '', password: '' }, validate: { email: (value) => /.+@.+\..+/.test(value) ? null : 'Enter a valid email', password: (value) => value.length >= 12 ? null : 'Use at least 12 characters' } });
-  const orgForm = useForm({ initialValues: { name: '' }, validate: { name: (value) => value.trim() ? null : 'Enter a name' } });
-  const projectForm = useForm({ initialValues: { name: '' }, validate: { name: (value) => value.trim() ? null : 'Enter a name' } });
+  const [session, setSession] = useState(undefined);
+  const [restoreFailed, setRestoreFailed] = useState(false);
+  const [restoreAttempt, setRestoreAttempt] = useState(0);
 
-  async function authenticate(values) {
-    setBusy(true);
-    try {
-      const { data } = await api.post(`/auth/${mode}`, values);
-      sessionStorage.setItem('nexus_access_token', data.access_token);
-      setToken(data.access_token);
-    } catch (error) {
-      notifications.show({ color: 'red', message: error.response?.data?.detail || 'Authentication failed' });
-    } finally { setBusy(false); }
-  }
+  useEffect(() => {
+    let cancelled = false;
+    refreshSession().then((data) => {
+      if (!cancelled) setSession(data);
+    }).catch(() => {
+      if (!cancelled) setRestoreFailed(true);
+    });
+    return () => { cancelled = true; };
+  }, [restoreAttempt]);
 
-  async function createResource(path, values, done) {
-    setBusy(true);
-    try {
-      const { data } = await api.post(path, values, { headers: { Authorization: `Bearer ${token}` } });
-      done(data);
-      notifications.show({ color: 'green', message: 'Created successfully' });
-    } catch (error) {
-      notifications.show({ color: 'red', message: error.response?.data?.detail || 'Request failed' });
-    } finally { setBusy(false); }
-  }
-
-  if (!token) return <Container size={420} className={styles.auth}><Stack gap="lg"><div><Title order={2}>AI Nexus</Title><Text c="dimmed">One Gateway. Multiple Models. Complete Visibility.</Text></div><Paper withBorder p="xl"><form onSubmit={authForm.onSubmit(authenticate)}><Stack><Title order={3}>{mode === 'login' ? 'Sign in' : 'Create an account'}</Title><TextInput label="Email" type="email" {...authForm.getInputProps('email')} /><PasswordInput label="Password" {...authForm.getInputProps('password')} /><Button type="submit" loading={busy}>{mode === 'login' ? 'Sign in' : 'Register'}</Button><Button variant="subtle" onClick={() => setMode(mode === 'login' ? 'register' : 'login')}>{mode === 'login' ? 'Create account' : 'Back to sign in'}</Button></Stack></form></Paper></Stack></Container>;
-
-  return <AppShell navbar={{ width: 230, breakpoint: 'sm' }} header={{ height: 56 }} padding="lg"><AppShell.Header><Group h="100%" px="lg" justify="space-between"><Text fw={700}>AI Nexus</Text><Button variant="subtle" leftSection={<IconLogout size={16} />} onClick={() => { sessionStorage.removeItem('nexus_access_token'); setToken(null); }}>Sign out</Button></Group></AppShell.Header><AppShell.Navbar p="md"><NavLink label="Organizations" leftSection={<IconBuilding size={18} />} active /><NavLink label="Projects" leftSection={<IconFolder size={18} />} disabled={!organization} /></AppShell.Navbar><AppShell.Main><Container size="md"><Stack><div><Title order={2}>Workspace setup</Title><Text c="dimmed">Create an organization and its first project.</Text></div><Paper withBorder p="lg"><form onSubmit={orgForm.onSubmit((values) => createResource('/organizations', values, setOrganization))}><Stack><Title order={4}>Organization</Title><TextInput label="Name" {...orgForm.getInputProps('name')} /><Button type="submit" loading={busy}>Create organization</Button></Stack></form></Paper>{organization && <Paper withBorder p="lg"><form onSubmit={projectForm.onSubmit((values) => createResource(`/organizations/${organization.id}/projects`, values, () => projectForm.reset()))}><Stack><Title order={4}>Project in {organization.name}</Title><TextInput label="Name" {...projectForm.getInputProps('name')} /><Button type="submit" loading={busy}>Create project</Button></Stack></form></Paper>}</Stack></Container></AppShell.Main></AppShell>;
+  if (restoreFailed) return (
+    <Container size={420} className={styles.auth}>
+      <Stack>
+        <Alert color="red" role="alert">Could not restore your session.</Alert>
+        <Button onClick={() => { setRestoreFailed(false); setRestoreAttempt((count) => count + 1); }}>
+          Retry
+        </Button>
+      </Stack>
+    </Container>
+  );
+  if (session === undefined) return <Center mih="100dvh"><Loader aria-label="Restoring session" /></Center>;
+  if (!session) return <SignIn onSession={setSession} />;
+  return <Workspace key={session.user_id} userId={session.user_id} onSignOut={() => setSession(null)} />;
 }
