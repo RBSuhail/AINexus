@@ -23,7 +23,7 @@ bun install --frozen-lockfile
 bun run dev
 ```
 
-Open `http://localhost:5173` to register, create an organization, and create a project. Sign in again or reload the page to return to saved organizations and projects. API docs are at `http://localhost:8000/docs`.
+Open `http://localhost:5173` to register and join a team with an invitation code. To provision the first organization, follow [Employee onboarding](#employee-onboarding). Sign in again or reload the page to return to saved organizations and projects. API docs are at `http://localhost:8000/docs`.
 
 ## Verify
 
@@ -102,3 +102,35 @@ Organization owners and admins can choose a primary model and an optional fallba
 Organization owners and admins can set a project's **Chat rate limit** under **Project routing**. Enter a positive requests-per-minute limit, enter `0` to turn it off for the project, or leave it empty to inherit the server default. Set the optional server default with `GATEWAY_REQUESTS_PER_MINUTE` in `backend/.env`. Project changes take effect on subsequent requests.
 
 To enforce limits locally, start Redis with `docker compose up -d redis`. Set `REDIS_URL` if Redis is hosted elsewhere. All gateway instances must use the same Redis database and server default. All project keys share a 60-second window, and a fallback counts as part of the original request. Requests over the limit return HTTP 429 with `Retry-After`. If Redis is unavailable while a limit is enabled, chat requests return HTTP 503.
+
+## Response cache and retries
+
+Organization owners and admins can enable **Response cache** under **Project routing**. It is off by default. Set a retention time from 1 to 3,600 seconds to reuse successful replies for identical requests from the same gateway key. The cache supports JSON and streaming when a model is selected directly. It stores replies in Redis without storing the request prompt as a separate record. Responses replay the original token counts. Cache hits still count toward the project request limit.
+
+API responses include `X-Nexus-Cache: HIT` or `MISS` when caching applies. Changing the cache settings, updating the provider configuration, or using a different project key prevents old entries from being reused. Existing entries expire according to their original retention time. The gateway continues to the provider if Redis cannot serve a cache entry.
+
+If no fallback is available, the gateway retries a provider once for a failed connection or a connection timeout. It retries only before sending output and only when the HTTP client reports that it could not establish the connection.
+
+## Project usage and organization budgets
+
+Organization owners and admins can open **Project usage** after sending a chat request. Refresh the panel to see request status, latency, reported token counts, cache hits, and provider attempts. Token totals include cached replies. The history stores request metadata, model IDs, and sanitized error codes. It does not store prompts, replies, or API keys. The dashboard shows admitted chat requests, including budget rejections, and their latest 25 traces for the selected period.
+
+In **Organization billing**, save input and output prices in USD per million tokens for a configured live model. Each update creates a new price version. An attempt retains the price version that applied when it started. The dashboard calculates estimates from reported token counts and those configured rates. Mock and cached replies contribute no provider charges.
+
+An optional monthly budget is shared across the organization's projects and resets at the start of each UTC month. Set a per-attempt reservation that covers the expected worst-case provider cost. The gateway reserves that amount atomically before contacting a live provider, including when it retries or falls back. With a budget enabled, the gateway blocks unpriced models and attempts that cannot be reserved. If usage is reported, the estimated charge replaces the reservation. If the charge is unknown, the reservation stays in the monthly total. Definite connection failures release the reservation.
+
+The budget limits gateway authorizations based on configured prices and reservations. Actual provider invoices can differ because of missing usage, differences in billing rules, or an undersized reservation. Usage before pricing was configured may have no estimate. Set provider-side caps where an invoice ceiling is required.
+
+## Employee onboarding
+
+Employees sign in and use **Join an organization** with an invitation code. Organization owners and admins can open **Members** to see the roster and generate invitation codes. The platform admin can only create organizations and issue first-owner invitations in the separate **Organization setup** portal. They have no organization membership or access to projects, keys, providers, billing, or usage. The invitee signs in with the invited email and accepts the code under **Join an organization**. An organization role does not grant permission to create another organization.
+
+To set up the single platform administrator, run this from `backend` after applying migrations:
+
+```bash
+uv run python -m app.cli.bootstrap_platform_admin --email your-admin-login@example.com
+```
+
+Choose a new email and enter the password at the private prompt. The command will refuse to replace an existing administrator or elevate an existing login. For local setup with a generated password, pass `--credentials-file /path/to/new-private-file.json`. The file contains the login email, UUID, and password, and is created with owner-only permissions.
+
+Sign in as that account to open **Organization setup**. Create a pending organization and generate its first owner invitation. Reissuing a code invalidates the previous one. When the recipient accepts, they become the first owner and setup closes. Existing organization owners keep their roles. Legacy platform memberships are removed by migration `0012`.
