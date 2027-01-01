@@ -1,0 +1,15 @@
+:root {
+  --nexus-canvas: #f3f6fb;
+  --nexus-ink: #132038;
+  --nexus-accent: #265ed7;
+  --nexus-border: #dbe3ef;
+}
+
+body {
+  background: var(--nexus-canvas);
+}
+
+:root[data-mantine-color-scheme='light'] {
+  --mantine-color-dimmed: #52627b;
+  --mantine-color-text: var(--nexus-ink);
+}

@@ -5,6 +5,7 @@ import {
 import { useForm } from '@mantine/form';
 import { authenticate, errorMessage, refreshSession } from './session.js';
 import Workspace from './Workspace.jsx';
+import Brand from './workspace/Brand.jsx';
 import styles from './App.module.css';
 
 function SignIn({ onSession }) {
@@ -33,26 +34,32 @@ function SignIn({ onSession }) {
 
   const loggingIn = mode === 'login';
   return (
-    <Container size={420} className={styles.auth}>
-      <Stack gap="lg">
-        <Title order={1}>AI Nexus</Title>
-        <Paper withBorder p="xl">
+    <main className={styles.authLayout}>
+      <section className={styles.authIntro} aria-labelledby="brand-intro">
+        <Brand />
+        <div className={styles.introCopy}>
+          <Title order={2} id="brand-intro">One workspace for your AI models</Title>
+          <p>Connect providers, test models with your team, and track gateway usage.</p>
+        </div>
+      </section>
+      <section className={styles.authBody} aria-labelledby="auth-heading">
+        <Paper className={styles.authForm}>
           <form onSubmit={form.onSubmit(submit)}>
-            <Stack>
-              <Title order={2}>{loggingIn ? 'Sign in' : 'Create an account'}</Title>
+            <Stack gap="lg">
+              <Title order={1} id="auth-heading">{loggingIn ? 'Sign in' : 'Create an account'}</Title>
               {error && <Alert color="red" role="alert">{error}</Alert>}
               <TextInput label="Email" type="email" autoComplete="email" required {...form.getInputProps('email')} />
               <PasswordInput
                 label="Password"
                 autoComplete={loggingIn ? 'current-password' : 'new-password'}
-                visibilityToggleButtonProps={{ "aria-label": "Toggle password visibility", tabIndex: 0 }}
+                visibilityToggleButtonProps={{ 'aria-label': 'Toggle password visibility', tabIndex: 0 }}
                 required
                 maxLength={128}
                 {...form.getInputProps('password')}
               />
               <Button type="submit" loading={busy}>{loggingIn ? 'Sign in' : 'Register'}</Button>
               <Button
-                variant="subtle" disabled={busy}
+                type="button" variant="subtle" disabled={busy}
                 onClick={() => { setError(''); setMode(loggingIn ? 'register' : 'login'); }}
               >
                 {loggingIn ? 'Create account' : 'Back to sign in'}
@@ -60,9 +67,10 @@ function SignIn({ onSession }) {
             </Stack>
           </form>
         </Paper>
-      </Stack>
-    </Container>
+      </section>
+    </main>
   );
+
 }
 
 export default function App() {
