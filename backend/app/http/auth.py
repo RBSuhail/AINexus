@@ -3,7 +3,8 @@ from typing import Annotated
 from fastapi import Depends, HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
-from app.dependencies.providers import AppSettings, Auth
+from app.core.errors import Forbidden
+from app.dependencies.providers import AppSettings, Auth, Organizations
 from app.models.user import User
 
 bearer = HTTPBearer()
@@ -16,7 +17,16 @@ async def current_user(
     return await auth.authenticate_access_token(credentials.credentials)
 
 
-CurrentUser = Annotated[User, Depends(current_user)]
+AuthenticatedUser = Annotated[User, Depends(current_user)]
+
+
+async def tenant_user(user: AuthenticatedUser, organizations: Organizations) -> User:
+    if await organizations.is_platform_admin(user.id):
+        raise Forbidden("The platform admin can only use organization setup")
+    return user
+
+
+CurrentUser = Annotated[User, Depends(tenant_user)]
 
 
 def require_session_origin(request: Request, settings: AppSettings) -> None:

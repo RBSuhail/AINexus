@@ -36,6 +36,8 @@ class InvitationService:
         )
         if role == Role.ADMIN and member.role != Role.OWNER:
             raise Forbidden("Only owners can invite admins")
+        if role == Role.OWNER:
+            raise Forbidden("Owner invitations are issued during platform setup")
 
         code, digest = new_opaque_token()
         expiry = utcnow() + timedelta(days=7)
@@ -64,9 +66,14 @@ class InvitationService:
         if invitation is None or invitation.accepted_at is not None or invitation.expires_at <= now:
             raise NotFound("Invitation is unavailable")
 
-        organization = await self._invitations.add_invited_member(digest, user_id, now)
-        if organization is None:
-            raise Conflict("Already a member of this organization")
+        if invitation.role == Role.OWNER:
+            organization = await self._invitations.grant_invited_owner(digest, user_id, now)
+            if organization is None:
+                raise NotFound("Invitation is unavailable")
+        else:
+            organization = await self._invitations.add_invited_member(digest, user_id, now)
+            if organization is None:
+                raise Conflict("Already a member of this organization")
 
         self._invitations.mark_accepted(invitation, now)
         await self._transaction.commit()

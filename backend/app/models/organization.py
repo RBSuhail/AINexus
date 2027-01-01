@@ -2,7 +2,7 @@ from datetime import datetime
 from decimal import Decimal
 from uuid import UUID, uuid4
 
-from sqlalchemy import CheckConstraint, DateTime, Numeric, UniqueConstraint
+from sqlalchemy import CheckConstraint, DateTime, Numeric, UniqueConstraint, false
 from sqlmodel import Field, SQLModel
 
 from app.utils.time import utcnow
@@ -11,6 +11,8 @@ from app.utils.time import utcnow
 class Organization(SQLModel, table=True):
     __tablename__ = "organizations"
 
+    platform_provisioned: bool = Field(default=False, sa_column_kwargs={"server_default": false()})
+    owner_invitation_digest: str | None = Field(default=None, max_length=64, exclude=True, repr=False)
     monthly_budget_usd: Decimal | None = Field(default=None, sa_type=Numeric(24, 12))
     name: str = Field(max_length=120)
     id: UUID = Field(default_factory=uuid4, primary_key=True)

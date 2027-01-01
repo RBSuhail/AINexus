@@ -9,7 +9,7 @@ class Role(StrEnum):
     VIEWER = "viewer"
 
 
-type InvitationRole = Literal[Role.ADMIN, Role.DEVELOPER, Role.VIEWER]
+type InvitationRole = Literal[Role.OWNER, Role.ADMIN, Role.DEVELOPER, Role.VIEWER]
 
 PROJECT_WRITERS = frozenset({Role.OWNER, Role.ADMIN, Role.DEVELOPER})
 INVITERS = frozenset({Role.OWNER, Role.ADMIN})

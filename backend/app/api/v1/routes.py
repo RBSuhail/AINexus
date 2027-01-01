@@ -5,6 +5,7 @@ from app.api.v1.endpoints import (
     auth,
     invitations,
     organizations,
+    platform,
     projects,
     provider_configs,
     routing,
@@ -20,3 +21,4 @@ router.include_router(api_keys.router)
 router.include_router(provider_configs.router)
 router.include_router(routing.router)
 router.include_router(usage.router)
+router.include_router(platform.router)

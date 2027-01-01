@@ -15,3 +15,13 @@ class OrganizationOut(SQLModel):
     name: str = Field(max_length=120)
     id: UUID
     role: Role
+
+
+class OrganizationCapabilities(SQLModel):
+    can_create_organization: bool
+
+
+class OrganizationMemberOut(SQLModel):
+    id: UUID
+    email: str
+    role: Role

@@ -6,6 +6,7 @@ from app.models.api_key import ApiKey
 from app.models.auth import LoginLimit, RefreshToken
 from app.models.invitation import Invitation
 from app.models.organization import Membership, Organization
+from app.models.platform_admin import PlatformAdmin
 from app.models.project import Project
 from app.models.provider_config import ProviderConfig
 from app.models.usage import GatewayRequest, ModelPrice, ProviderAttempt
@@ -21,6 +22,7 @@ __all__ = [
     "Membership",
     "ModelPrice",
     "Organization",
+    "PlatformAdmin",
     "Project",
     "ProviderAttempt",
     "ProviderConfig",

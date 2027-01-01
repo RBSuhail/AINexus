@@ -8,7 +8,7 @@ from sqlmodel import Field, SQLModel
 class Invitation(SQLModel, table=True):
     __tablename__ = "organization_invitations"
     __table_args__ = (
-        CheckConstraint("role IN ('admin', 'developer', 'viewer')", name="invitation_role"),
+        CheckConstraint("role IN ('owner', 'admin', 'developer', 'viewer')", name="invitation_role"),
     )
 
     digest: str = Field(max_length=64, primary_key=True, exclude=True, repr=False)

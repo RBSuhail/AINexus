@@ -9,6 +9,7 @@ from app.repositories.health import HealthRepository
 from app.repositories.invitations import InvitationRepository
 from app.repositories.login_limits import LoginLimitRepository
 from app.repositories.organizations import OrganizationRepository
+from app.repositories.platform_admin import PlatformAdminRepository
 from app.repositories.projects import ProjectRepository
 from app.repositories.refresh_tokens import RefreshTokenRepository
 from app.repositories.users import UserRepository
@@ -72,7 +73,7 @@ async def get_organization_service(
     organizations: Annotated[OrganizationRepository, Depends(get_organization_repository)],
     session: Session,
 ) -> OrganizationService:
-    return OrganizationService(organizations, session)
+    return OrganizationService(organizations, session, PlatformAdminRepository(session))
 
 
 async def get_project_service(
