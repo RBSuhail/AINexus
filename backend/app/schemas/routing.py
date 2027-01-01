@@ -13,6 +13,11 @@ class RoutingPolicyOut(RoutingPolicy):
     requests_per_minute: int = Field(ge=0)
     rate_limit_override: int | None
     default_requests_per_minute: int = Field(ge=0)
+    cache_ttl_seconds: int = Field(ge=0, le=3600)
+
+
+class CacheSettingsSave(SQLModel, extra="forbid"):
+    ttl_seconds: StrictInt = Field(ge=0, le=3600)
 
 
 class RateLimitSave(SQLModel, extra="forbid"):

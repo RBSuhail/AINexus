@@ -1,4 +1,4 @@
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from sqlalchemy import Select, Update, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -57,6 +57,15 @@ class RoutingRepository:
         return await self._session.scalar(
             self._scoped_update(organization_id, project_id, user_id)
             .values(requests_per_minute=limit)
+            .returning(Project)
+        )
+
+    async def save_cache(
+        self, organization_id: UUID, project_id: UUID, user_id: UUID, ttl: int | None
+    ) -> Project | None:
+        return await self._session.scalar(
+            self._scoped_update(organization_id, project_id, user_id)
+            .values(cache_ttl_seconds=ttl, cache_version=uuid4() if ttl is not None else None)
             .returning(Project)
         )
 

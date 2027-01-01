@@ -72,3 +72,15 @@ class RoutingService:
             raise NotFound("Project not found")
         await self._transaction.commit()
         return project
+
+    async def save_cache(
+        self, organization_id: UUID, project_id: UUID, user_id: UUID, ttl: int
+    ) -> Project:
+        await self._organizations.require_membership(
+            organization_id, user_id, allowed_roles=KEY_MANAGERS
+        )
+        project = await self._routing.save_cache(organization_id, project_id, user_id, ttl or None)
+        if project is None:
+            raise NotFound("Project not found")
+        await self._transaction.commit()
+        return project
