@@ -3,12 +3,14 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from app.core.errors import (
+    BudgetExceeded,
     Conflict,
     Forbidden,
     GatewayThrottled,
     InvalidChatRequest,
     LoginThrottled,
     NotFound,
+    PriceRequired,
     ServiceError,
     Unauthorized,
     Unavailable,
@@ -16,6 +18,8 @@ from app.core.errors import (
 )
 
 ERROR_STATUS = {
+    BudgetExceeded: 429,
+    PriceRequired: 503,
     Unauthorized: 401,
     Forbidden: 403,
     NotFound: 404,
@@ -33,6 +37,10 @@ async def service_error(request: Request, exc: ServiceError) -> JSONResponse:
         status = ERROR_STATUS[type(exc)]
         if isinstance(exc, Unauthorized):
             return gateway_error(401, "Invalid API key", "invalid_api_key")
+        if isinstance(exc, BudgetExceeded):
+            return gateway_error(429, str(exc), "budget_exceeded")
+        if isinstance(exc, PriceRequired):
+            return gateway_error(503, str(exc), "model_price_required")
         if isinstance(exc, GatewayThrottled):
             response = gateway_error(429, str(exc), "rate_limit_exceeded")
             response.headers["Retry-After"] = str(exc.retry_after)

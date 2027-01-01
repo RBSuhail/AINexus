@@ -8,17 +8,21 @@ from app.models.invitation import Invitation
 from app.models.organization import Membership, Organization
 from app.models.project import Project
 from app.models.provider_config import ProviderConfig
+from app.models.usage import GatewayRequest, ModelPrice, ProviderAttempt
 from app.models.user import User
 
 metadata = SQLModel.metadata
 
 __all__ = [
     "ApiKey",
+    "GatewayRequest",
     "Invitation",
     "LoginLimit",
     "Membership",
+    "ModelPrice",
     "Organization",
     "Project",
+    "ProviderAttempt",
     "ProviderConfig",
     "RefreshToken",
     "User",

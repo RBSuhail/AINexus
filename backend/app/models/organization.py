@@ -1,7 +1,8 @@
 from datetime import datetime
+from decimal import Decimal
 from uuid import UUID, uuid4
 
-from sqlalchemy import CheckConstraint, DateTime, UniqueConstraint
+from sqlalchemy import CheckConstraint, DateTime, Numeric, UniqueConstraint
 from sqlmodel import Field, SQLModel
 
 from app.utils.time import utcnow
@@ -10,6 +11,7 @@ from app.utils.time import utcnow
 class Organization(SQLModel, table=True):
     __tablename__ = "organizations"
 
+    monthly_budget_usd: Decimal | None = Field(default=None, sa_type=Numeric(24, 12))
     name: str = Field(max_length=120)
     id: UUID = Field(default_factory=uuid4, primary_key=True)
     created_at: datetime = Field(default_factory=utcnow, sa_type=DateTime(timezone=True))

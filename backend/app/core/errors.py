@@ -45,7 +45,17 @@ class UpstreamFailure(ServiceError):
         code: str = "upstream_error",
         *,
         retryable: bool = False,
+        connection_failed: bool = False,
     ) -> None:
         super().__init__(message)
         self.code = code
         self.retryable = retryable
+        self.connection_failed = connection_failed
+
+
+class BudgetExceeded(ServiceError):
+    pass
+
+
+class PriceRequired(ServiceError):
+    pass

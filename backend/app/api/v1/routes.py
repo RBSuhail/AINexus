@@ -8,6 +8,7 @@ from app.api.v1.endpoints import (
     projects,
     provider_configs,
     routing,
+    usage,
 )
 
 router = APIRouter(prefix="/api/v1")
@@ -18,3 +19,4 @@ router.include_router(invitations.router)
 router.include_router(api_keys.router)
 router.include_router(provider_configs.router)
 router.include_router(routing.router)
+router.include_router(usage.router)
