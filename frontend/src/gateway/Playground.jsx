@@ -1,5 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Button, Group, Paper, PasswordInput, Select, Stack, Text, Textarea, Title } from '@mantine/core';
+import {
+  Alert, Button, CopyButton, Group, Paper, PasswordInput, Select, Stack, Text, Textarea, Title,
+} from '@mantine/core';
+import { IconArrowUpRight, IconCheck, IconCopy, IconMessage2, IconRefresh, IconSend } from '@tabler/icons-react';
+import styles from './Gateway.module.css';
 import { listGatewayModels, MOCK_MODEL, streamChat } from './chat.js';
 
 export default function Playground() {
@@ -70,10 +74,14 @@ export default function Playground() {
     setBusy(true);
     setStatus('Receiving response…');
     try {
-      for await (const text of streamChat({ key, prompt, model, signal: controller.signal })) {
+      let cacheHit = false;
+      for await (const text of streamChat({
+        key, prompt, model, signal: controller.signal,
+        onCacheStatus: (value) => { cacheHit = value === 'HIT'; },
+      })) {
         if (!controller.signal.aborted) setResult((current) => current + text);
       }
-      if (!controller.signal.aborted) setStatus('Response finished.');
+      if (!controller.signal.aborted) setStatus(cacheHit ? 'Response served from cache.' : 'Response finished.');
     } catch (error) {
       if (!controller.signal.aborted) {
         setError(error.message || 'The gateway request failed.');
@@ -89,41 +97,69 @@ export default function Playground() {
   }
 
   return (
-    <Paper withBorder p="lg">
-      <Stack>
-        <div>
-          <Title order={3}>Gateway playground</Title>
-          <Text size="sm" c="dimmed">Try the offline mock or an enabled live model.</Text>
-        </div>
-        <form onSubmit={submit}>
-          <Stack>
-            <PasswordInput name="key" label="Gateway API key" required maxLength={49} autoComplete="off" onChange={resetModels}
-              description="The key determines which project the request uses." />
-            <Group align="end" grow>
-              <Select label="Model" data={models} value={model} onChange={setModel} allowDeselect={false} />
-              <Button type="button" variant="default" loading={loadingModels} disabled={busy}
-                onClick={loadModels}>Load models</Button>
-            </Group>
-            <Textarea name="prompt" label="Prompt" required maxLength={8192} minRows={3} />
-            <Group>
-              <Button type="submit" loading={busy}>Send prompt</Button>
-              {busy && (
-                <Button type="button" variant="default" onClick={() => activeRequest.current?.abort()}>
-                  Stop
+    <div className={styles.playground}>
+      <Paper withBorder p="lg" className={styles.panel}>
+        <Stack gap="lg">
+          <Group gap="sm" wrap="nowrap">
+            <span className={styles.panelIcon}><IconArrowUpRight size={19} stroke={1.8} aria-hidden /></span>
+            <Title order={2}>Request</Title>
+          </Group>
+          <form onSubmit={submit}>
+            <Stack>
+              <PasswordInput name="key" label="Gateway API key" required maxLength={49} autoComplete="off"
+                placeholder="Paste a project API key" onChange={resetModels}
+                description="The key determines which project the request uses." />
+              <div className={styles.modelRow}>
+                <Select label="Model" data={models} value={model} onChange={setModel}
+                  allowDeselect={false} disabled={busy} />
+                <Button type="button" variant="default" loading={loadingModels} disabled={busy}
+                  leftSection={<IconRefresh size={16} aria-hidden />} onClick={loadModels}>Load models</Button>
+              </div>
+              <Textarea name="prompt" label="Prompt" required maxLength={8192} autosize minRows={6} maxRows={12}
+                placeholder="Enter a message to send to the model…" />
+              <Group>
+                <Button type="submit" loading={busy} leftSection={<IconSend size={16} aria-hidden />}>
+                  Send prompt
                 </Button>
-              )}
+                {busy && (
+                  <Button type="button" variant="default" onClick={() => activeRequest.current?.abort()}>
+                    Stop
+                  </Button>
+                )}
+              </Group>
+            </Stack>
+          </form>
+        </Stack>
+      </Paper>
+      <Paper withBorder p="lg" className={styles.panel} component="section" aria-labelledby="response-heading">
+        <div className={styles.responsePanel}>
+          <Group justify="space-between">
+            <Group gap="sm" wrap="nowrap">
+              <span className={styles.panelIcon}><IconMessage2 size={19} stroke={1.8} aria-hidden /></span>
+              <Title order={2} id="response-heading">Response</Title>
             </Group>
-          </Stack>
-        </form>
-        {error && <Alert color="red" role="alert">{error}</Alert>}
-        {result && (
-          <Stack gap="xs">
-            <Text fw={600} size="sm">Response</Text>
-            <Text style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{result}</Text>
-          </Stack>
-        )}
-        <Text size="sm" role="status" c="dimmed">{status}</Text>
-      </Stack>
-    </Paper>
+            {result && !busy && (
+              <CopyButton value={result}>
+                {({ copied, copy }) => (
+                  <Button variant="subtle" size="xs" onClick={copy}
+                    leftSection={copied ? <IconCheck size={15} aria-hidden /> : <IconCopy size={15} aria-hidden />}>
+                    {copied ? 'Copied' : 'Copy response'}
+                  </Button>
+                )}
+              </CopyButton>
+            )}
+          </Group>
+          {error && <Alert color="red" role="alert">{error}</Alert>}
+          {result && <Text className={styles.responseText}>{result}</Text>}
+          {!result && !error && (
+            <div className={styles.responseEmpty}>
+              <IconMessage2 size={32} stroke={1.45} aria-hidden />
+              <Text size="sm">{busy ? 'Waiting for the model…' : 'Send a prompt to see the model reply here.'}</Text>
+            </div>
+          )}
+          <Text size="sm" role="status" className={styles.responseStatus}>{status}</Text>
+        </div>
+      </Paper>
+    </div>
   );
 }

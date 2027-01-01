@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Alert, Button, Divider, Paper, Select, Stack, Text, TextInput, Title } from '@mantine/core';
+import { Alert, Button, Paper, Select, SimpleGrid, Stack, Text, TextInput, Title } from '@mantine/core';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { errorMessage, SessionExpired } from '../session.js';
 
@@ -32,6 +32,7 @@ function RoutingForm({ policy, models, save }) {
   return (
     <form onSubmit={submit}>
       <Stack>
+        <Title order={2}>Model fallback</Title>
         <Text size="sm" c="dimmed">Select nexus-auto in the playground to use this policy.</Text>
         <Select label="Primary model" placeholder="Routing disabled" data={options}
           value={primary} clearable disabled={pending} onChange={(value) => {
@@ -75,7 +76,7 @@ function RateLimitForm({ policy, save }) {
   return (
     <form onSubmit={submit}>
       <Stack>
-        <Title order={4}>Chat rate limit</Title>
+        <Title order={2}>Chat rate limit</Title>
         <Text size="sm">
           {current > 0
             ? `${current} requests per minute shared by all project keys.`
@@ -87,6 +88,47 @@ function RateLimitForm({ policy, save }) {
           description={`Enter 0 to turn off the limit. Leave blank to use the server default (${policy.default_requests_per_minute || 'off'}).`} />
         {error && <Alert color="red" role="alert">{error}</Alert>}
         <Button type="submit" loading={pending} disabled={!valid}>Save rate limit</Button>
+      </Stack>
+    </form>
+  );
+}
+
+function CacheForm({ ttl, save }) {
+  const [seconds, setSeconds] = useState(String(ttl));
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState('');
+  const amount = seconds === '' ? NaN : Number(seconds);
+  const valid = Number.isInteger(amount) && amount >= 0 && amount <= 3600;
+
+  async function submit(event) {
+    event.preventDefault();
+    if (!valid) return;
+    setPending(true);
+    setError('');
+    try {
+      await save({ ttl_seconds: amount });
+    } catch (error) {
+      if (!(error instanceof SessionExpired)) {
+        setError(errorMessage(error, 'Could not save the response cache settings.'));
+      }
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <form onSubmit={submit}>
+      <Stack>
+        <Title order={2}>Response cache</Title>
+        <Text size="sm">
+          {ttl ? `Responses can be reused for ${ttl} seconds by the same gateway key.` : 'Current cache: Off.'}
+        </Text>
+        <TextInput label="Keep responses for (seconds)" type="number" min={0} max={3600}
+          step={1} required value={seconds} disabled={pending}
+          onChange={(event) => setSeconds(event.currentTarget.value)}
+          description="Enter 0 to turn it off. Cached replies are stored in Redis and apply when a model is selected directly." />
+        {error && <Alert color="red" role="alert">{error}</Alert>}
+        <Button type="submit" loading={pending} disabled={!valid}>Save cache settings</Button>
       </Stack>
     </form>
   );
@@ -122,6 +164,9 @@ export default function RoutingSettings({ path, userId, organizationId, request,
             fallback_model: saved.fallback_model,
           };
         }
+        if (url === `${path}/cache`) {
+          return { ...current, cache_ttl_seconds: saved.cache_ttl_seconds };
+        }
         return {
           ...current,
           requests_per_minute: saved.requests_per_minute,
@@ -143,28 +188,34 @@ export default function RoutingSettings({ path, userId, organizationId, request,
   }
 
   return (
-    <Paper withBorder p="lg">
-      <Stack>
-        <Title order={3}>Project routing</Title>
-        {policy.isPending && <Text size="sm">Loading routing policy…</Text>}
-        {policy.error && !(policy.error instanceof SessionExpired) && (
-          <Alert color="red" role="alert">
-            <Stack>
-              <Text>{errorMessage(policy.error, 'Could not load the routing policy.')}</Text>
-              <Button type="button" variant="default" onClick={() => policy.refetch()}>Retry</Button>
-            </Stack>
-          </Alert>
-        )}
-        {policy.data && (
-          <>
+    <Stack>
+      {policy.isPending && <Text size="sm">Loading routing policy…</Text>}
+      {policy.error && !(policy.error instanceof SessionExpired) && (
+        <Alert color="red" role="alert">
+          <Stack>
+            <Text>{errorMessage(policy.error, 'Could not load the routing policy.')}</Text>
+            <Button type="button" variant="default" onClick={() => policy.refetch()}>Retry</Button>
+          </Stack>
+        </Alert>
+      )}
+      {policy.data && (
+        <>
+          <Paper withBorder p="lg">
             <RoutingForm key={JSON.stringify([policy.data.primary_model, policy.data.fallback_model])}
               policy={policy.data} models={models} save={(data) => save(path, data)} />
-            <Divider />
-            <RateLimitForm key={policy.data.rate_limit_override ?? 'default'}
-              policy={policy.data} save={(data) => save(`${path}/rate-limit`, data)} />
-          </>
-        )}
-      </Stack>
-    </Paper>
+          </Paper>
+          <SimpleGrid cols={{ base: 1, md: 2 }}>
+            <Paper withBorder p="lg">
+              <RateLimitForm key={policy.data.rate_limit_override ?? 'default'}
+                policy={policy.data} save={(data) => save(`${path}/rate-limit`, data)} />
+            </Paper>
+            <Paper withBorder p="lg">
+              <CacheForm key={policy.data.cache_ttl_seconds} ttl={policy.data.cache_ttl_seconds}
+                save={(data) => save(`${path}/cache`, data)} />
+            </Paper>
+          </SimpleGrid>
+        </>
+      )}
+    </Stack>
   );
 }

@@ -18,7 +18,7 @@ export async function listGatewayModels({ key, signal }) {
   return data.data.map((model) => model.id);
 }
 
-export async function* streamChat({ key, prompt, model = MOCK_MODEL, signal }) {
+export async function* streamChat({ key, prompt, model = MOCK_MODEL, signal, onCacheStatus }) {
   const response = await fetch('/v1/chat/completions', {
     method: 'POST',
     credentials: 'omit',
@@ -28,6 +28,7 @@ export async function* streamChat({ key, prompt, model = MOCK_MODEL, signal }) {
   });
 
   await ensureSuccess(response);
+  onCacheStatus?.(response.headers.get('X-Nexus-Cache'));
   if (!response.body) throw new Error('The gateway did not return a stream.');
 
   const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
-  Alert, Button, Card, Checkbox, Loader, Paper, PasswordInput, Stack, Text, TextInput, Title,
+  Alert, Badge, Button, Card, Checkbox, Group, Loader, PasswordInput, SimpleGrid, Stack, Text, TextInput, Title,
 } from '@mantine/core';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { errorMessage, SessionExpired } from '../session.js';
@@ -42,7 +42,12 @@ function ProviderForm({ provider, configuration, available, save }) {
     <Card withBorder p="md">
       <form onSubmit={submit}>
         <Stack>
-          <Title order={4}>{provider.label}</Title>
+          <Group justify="space-between">
+            <Title order={2}>{provider.label}</Title>
+            <Badge variant="light" color={available && configuration?.enabled ? 'teal' : 'gray'}>
+              {available && configuration?.enabled ? 'Enabled' : 'Off'}
+            </Badge>
+          </Group>
           {configuration && (
             <Text size="sm" c="dimmed" style={{ overflowWrap: 'anywhere' }}>
               Gateway model ID · {provider.id}/{configuration.model}
@@ -94,31 +99,30 @@ export default function ProviderSettings({ userId, organizationId, request, onSi
   }
 
   return (
-    <Paper withBorder p="lg">
-      <Stack>
-        <Title order={3}>Live providers</Title>
-        {isPending && <Loader aria-label="Loading provider configurations" />}
-        {error && !(error instanceof SessionExpired) && (
-          <Alert color="red" role="alert">
-            <Stack>
-              <Text>{errorMessage(error, 'Could not load provider configurations.')}</Text>
-              <Button type="button" variant="default" onClick={() => refetch()}>Retry</Button>
-            </Stack>
-          </Alert>
-        )}
-        {data && (
-          <>
-            {!data.encryption_available && (
-              <Alert>Set PROVIDER_ENCRYPTION_KEY on the server to enable live providers.</Alert>
-            )}
+    <Stack>
+      {isPending && <Loader aria-label="Loading provider configurations" />}
+      {error && !(error instanceof SessionExpired) && (
+        <Alert color="red" role="alert">
+          <Stack>
+            <Text>{errorMessage(error, 'Could not load provider configurations.')}</Text>
+            <Button type="button" variant="default" onClick={() => refetch()}>Retry</Button>
+          </Stack>
+        </Alert>
+      )}
+      {data && (
+        <>
+          {!data.encryption_available && (
+            <Alert>Set PROVIDER_ENCRYPTION_KEY on the server to enable live providers.</Alert>
+          )}
+          <SimpleGrid cols={{ base: 1, md: 2 }} spacing="lg">
             {PROVIDERS.map((provider) => {
               const configuration = data.providers.find((item) => item.provider === provider.id);
               return <ProviderForm key={`${provider.id}:${configuration?.updated_at ?? ''}`}
                 provider={provider} configuration={configuration} available={data.encryption_available} save={save} />;
             })}
-          </>
-        )}
-      </Stack>
-    </Paper>
+          </SimpleGrid>
+        </>
+      )}
+    </Stack>
   );
 }
