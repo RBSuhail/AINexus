@@ -2,7 +2,7 @@ from collections.abc import Callable
 
 from pydantic import SecretStr
 
-from app.core.chat import ChatProvider
+from app.core.chat import ChatProvider, ResolvedModel
 from app.core.errors import NotFound, Unavailable
 from app.core.provider_config import GatewayPrincipal, ProviderName
 from app.database.transaction import Transaction
@@ -43,7 +43,7 @@ class LiveModelService:
             for row in await self._providers.list_enabled(principal)
         ]
 
-    async def resolve(self, alias: str, principal: GatewayPrincipal) -> ChatProvider:
+    async def resolve(self, alias: str, principal: GatewayPrincipal) -> ResolvedModel:
         prefix, _, model = alias.partition("/")
         if not model:
             raise NotFound("Model not found")
@@ -58,6 +58,7 @@ class LiveModelService:
         if self._transport is None:
             raise Unavailable("Live provider transport is unavailable")
         key = self._cipher.decrypt(principal.organization_id, provider, row.encrypted_key)
+        revision = row.updated_at.isoformat()
         # Release the read transaction before contacting the provider.
         await self._transaction.rollback()
-        return ADAPTERS[provider](self._transport, model, key)
+        return ResolvedModel(ADAPTERS[provider](self._transport, model, key), revision)

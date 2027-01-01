@@ -84,15 +84,19 @@ class ProviderTransport:
                         raise UpstreamFailure()
                     yield decoded
                 yield None
-        except httpx.TimeoutException:
+        except httpx.TimeoutException as exc:
             raise UpstreamFailure(
-                "The provider timed out.", "upstream_timeout", retryable=True
+                "The provider timed out.",
+                "upstream_timeout",
+                retryable=True,
+                connection_failed=isinstance(exc, httpx.ConnectTimeout),
             ) from None
-        except httpx.NetworkError:
+        except httpx.NetworkError as exc:
             raise UpstreamFailure(
                 "The gateway could not connect to the provider.",
                 "upstream_connection_failed",
                 retryable=True,
+                connection_failed=isinstance(exc, httpx.ConnectError),
             ) from None
         except (httpx.HTTPError, JSONDecodeError):
             raise UpstreamFailure() from None

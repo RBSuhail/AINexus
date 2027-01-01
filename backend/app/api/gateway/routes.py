@@ -34,6 +34,11 @@ async def create_chat_completion(
 ) -> ChatCompletion | StreamingResponse:
     run = await chat.start(data.to_request(), principal)
     if data.stream:
-        return chat_stream(run, bool(data.stream_options and data.stream_options.include_usage))
+        stream = chat_stream(run, bool(data.stream_options and data.stream_options.include_usage))
+        if run.cache_status:
+            stream.headers["X-Nexus-Cache"] = run.cache_status
+        return stream
     response.headers["Cache-Control"] = "no-store"
+    if run.cache_status:
+        response.headers["X-Nexus-Cache"] = run.cache_status
     return chat_response(run, await chat.complete(run))

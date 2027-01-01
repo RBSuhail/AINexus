@@ -37,11 +37,18 @@ class ChatProvider(Protocol):
 
 
 @dataclass(frozen=True, slots=True)
+class ResolvedModel:
+    provider: ChatProvider
+    revision: str
+
+
+@dataclass(frozen=True, slots=True)
 class ChatRun:
     id: str
     created: int
     model: str
     events: AsyncGenerator[ChatDelta, None]
+    cache_status: Literal["HIT", "MISS"] | None = None
 
 
 @dataclass(frozen=True, slots=True)

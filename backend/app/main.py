@@ -44,6 +44,7 @@ def create_app() -> FastAPI:
         allow_origins=settings.cors_origins,
         allow_methods=["GET", "POST", "PUT", "DELETE"],
         allow_headers=["Authorization", "Content-Type"],
+        expose_headers=["X-Nexus-Cache", "Retry-After"],
     )
     app.exception_handler(RequestValidationError)(validation_error)
     app.exception_handler(ServiceError)(service_error)

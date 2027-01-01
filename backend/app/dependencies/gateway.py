@@ -5,6 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database.session import get_session
 from app.dependencies.providers import AppSettings, Organizations, Session
+from app.dependencies.usage import get_gateway_usage
 from app.providers.mock import MOCK_MODEL, MockChatProvider
 from app.providers.transport import ProviderTransport
 from app.repositories.api_keys import ApiKeyRepository
@@ -13,8 +14,11 @@ from app.repositories.routing import RoutingRepository
 from app.services.api_keys import ApiKeyService, GatewayAuthService
 from app.services.chat import ChatService
 from app.services.gateway_limits import GatewayRateLimiter
+from app.services.gateway_usage import GatewayUsage
 from app.services.live_models import LiveModelService
+from app.services.model_registry import ModelRegistry
 from app.services.provider_configs import ProviderConfigService
+from app.services.response_cache import ResponseCache
 from app.services.routing import RoutingService
 from app.utils.provider_credentials import ProviderCipher
 
@@ -94,11 +98,17 @@ async def get_chat_service(
     session: GatewaySession,
     settings: AppSettings,
     live: Annotated[LiveModelService, Depends(get_live_model_service)],
+    usage: Annotated[GatewayUsage, Depends(get_gateway_usage)],
 ) -> ChatService:
-    limiter = GatewayRateLimiter(
-        getattr(request.app.state, "gateway_redis", None), settings.gateway_requests_per_minute
+    redis = getattr(request.app.state, "gateway_redis", None)
+    return ChatService(
+        ModelRegistry({MOCK_MODEL: MockChatProvider()}, live),
+        RoutingRepository(session),
+        GatewayRateLimiter(redis, settings.gateway_requests_per_minute),
+        ResponseCache(redis) if redis is not None else None,
+        usage,
+        session,
     )
-    return ChatService({MOCK_MODEL: MockChatProvider()}, live, RoutingRepository(session), limiter)
 
 
 Routing = Annotated[RoutingService, Depends(get_routing_service)]
