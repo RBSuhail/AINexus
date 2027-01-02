@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from uuid import UUID
 
@@ -54,6 +54,11 @@ class RequestOut(SQLModel):
     attempts: list[AttemptOut]
 
 
+class DailyUsage(SQLModel):
+    day: date
+    requests: int
+
+
 class UsageSummary(SQLModel):
     requests: int
     completed: int
@@ -64,3 +69,4 @@ class UsageSummary(SQLModel):
     estimated_usd: Decimal
     attempts_without_estimate: int
     recent_requests: list[RequestOut]
+    daily: list[DailyUsage] = Field(default_factory=list)

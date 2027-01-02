@@ -2,7 +2,7 @@ from datetime import datetime
 from decimal import Decimal
 from uuid import UUID
 
-from sqlalchemy import func, select
+from sqlalchemy import Date, cast, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import col
 
@@ -150,4 +150,13 @@ class UsageRepository:
                 .order_by(col(ProviderAttempt.request_id), col(ProviderAttempt.number))
             )
         )
-        return totals, attempt_totals, requests, attempts
+        utc_date = cast(func.timezone("UTC", col(GatewayRequest.started_at)), Date)
+        daily = (
+            await self._session.execute(
+                select(utc_date.label("day"), func.count().label("requests"))
+                .where(*filters)
+                .group_by(utc_date)
+                .order_by(utc_date)
+            )
+        ).all()
+        return totals, attempt_totals, requests, attempts, daily

@@ -14,6 +14,7 @@ from app.repositories.usage import UsageRepository
 from app.schemas.usage import (
     AttemptOut,
     BillingOut,
+    DailyUsage,
     ModelPriceOut,
     ModelPriceSave,
     RequestOut,
@@ -95,12 +96,14 @@ class UsageService:
         await self._organizations.require_membership(
             organization_id, user_id, allowed_roles=KEY_MANAGERS
         )
-        result = await self._repository.project_summary(
-            organization_id, project_id, user_id, utcnow() - timedelta(days=days)
-        )
+        now = utcnow()
+        since = now - timedelta(days=days)
+        result = await self._repository.project_summary(organization_id, project_id, user_id, since)
         if result is None:
             raise NotFound("Project not found")
-        totals, attempt_totals, requests, attempts = result
+        totals, attempt_totals, requests, attempts, daily = result
+        counts = {row.day: row.requests for row in daily}
+        calendar_days = [since.date() + timedelta(days=offset) for offset in range(days + 1)]
         by_request: dict[str, list[AttemptOut]] = defaultdict(list)
         for attempt in attempts:
             by_request[attempt.request_id].append(AttemptOut.model_validate(attempt))
@@ -113,6 +116,7 @@ class UsageService:
             output_tokens=totals[5],
             estimated_usd=attempt_totals[0],
             attempts_without_estimate=attempt_totals[1],
+            daily=[DailyUsage(day=day, requests=counts.get(day, 0)) for day in calendar_days],
             recent_requests=[
                 RequestOut.model_validate(row, update={"attempts": by_request[row.id]})
                 for row in requests
