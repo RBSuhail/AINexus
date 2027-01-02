@@ -1,13 +1,8 @@
 .env
 .venv/
 __pycache__/
-.pytest_cache/
 .ruff_cache/
 node_modules/
 dist/
-playwright-report/
 *.md
 docs/
-/backend/tests/
-/frontend/src/**/*.test.js
-/frontend/src/**/*.test.jsx
