@@ -7,6 +7,7 @@ from app.core.roles import KEY_MANAGERS
 from app.database.transaction import Transaction
 from app.models.api_key import ApiKey
 from app.repositories.api_keys import ApiKeyRepository
+from app.schemas.api_key import ApiKeyOut, ApiKeyPage, ApiKeyQuery
 from app.services.organizations import OrganizationService
 from app.utils.security import token_digest
 from app.utils.time import utcnow
@@ -43,6 +44,23 @@ class ApiKeyService:
     ) -> list[ApiKey]:
         await self._require_project(organization_id, project_id, user_id)
         return await self._keys.list_keys(organization_id, project_id, user_id)
+
+    async def page_keys(
+        self, organization_id: UUID, project_id: UUID, user_id: UUID, query: ApiKeyQuery
+    ) -> ApiKeyPage:
+        await self._require_project(organization_id, project_id, user_id)
+        rows, total, active = await self._keys.page_keys(
+            organization_id,
+            project_id,
+            user_id,
+            offset=(query.page - 1) * query.page_size,
+            limit=query.page_size,
+            search=query.search.strip(),
+            active_only=query.active_only,
+        )
+        return ApiKeyPage(
+            items=[ApiKeyOut.model_validate(row) for row in rows], total=total, active=active
+        )
 
     async def create_key(
         self,

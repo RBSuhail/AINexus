@@ -22,3 +22,16 @@ class ApiKeyOut(SQLModel):
 
 class ApiKeyIssued(ApiKeyOut):
     secret: str = Field(repr=False)
+
+
+class ApiKeyQuery(SQLModel):
+    page: int = Field(default=1, ge=1, le=100_000)
+    page_size: int = Field(default=10, ge=1, le=50)
+    search: str = Field(default="", max_length=120)
+    active_only: bool = False
+
+
+class ApiKeyPage(SQLModel):
+    items: list[ApiKeyOut]
+    total: int
+    active: int

@@ -1,7 +1,7 @@
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import Select, func, insert, literal, select, update
+from sqlalchemy import Select, func, insert, literal, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import col
 
@@ -50,6 +50,46 @@ class ApiKeyRepository:
             .order_by(col(ApiKey.created_at).desc(), col(ApiKey.id))
         )
         return list(result)
+
+    async def page_keys(
+        self,
+        organization_id: UUID,
+        project_id: UUID,
+        user_id: UUID,
+        *,
+        offset: int,
+        limit: int,
+        search: str,
+        active_only: bool,
+    ) -> tuple[list[ApiKey], int, int]:
+        scope = (
+            col(ApiKey.organization_id) == organization_id,
+            col(ApiKey.project_id).in_(
+                self._manageable_project(organization_id, project_id, user_id)
+            ),
+        )
+        active = await self._session.scalar(
+            select(func.count()).select_from(ApiKey).where(*scope, col(ApiKey.revoked_at).is_(None))
+        )
+        filters = list(scope)
+        if active_only:
+            filters.append(col(ApiKey.revoked_at).is_(None))
+        if search:
+            filters.append(
+                or_(
+                    col(ApiKey.name).icontains(search, autoescape=True),
+                    col(ApiKey.prefix).icontains(search, autoescape=True),
+                )
+            )
+        total = await self._session.scalar(select(func.count()).select_from(ApiKey).where(*filters))
+        rows = await self._session.scalars(
+            select(ApiKey)
+            .where(*filters)
+            .order_by(col(ApiKey.created_at).desc(), col(ApiKey.id))
+            .offset(offset)
+            .limit(limit)
+        )
+        return list(rows), total or 0, active or 0
 
     async def create_key(
         self,
