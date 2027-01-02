@@ -4,6 +4,8 @@ from sqlmodel import SQLModel
 
 from app.models.api_key import ApiKey
 from app.models.auth import LoginLimit, RefreshToken
+from app.models.evaluation import EvaluationCase, EvaluationDataset
+from app.models.evaluation_run import EvaluationRun
 from app.models.invitation import Invitation
 from app.models.organization import Membership, Organization
 from app.models.platform_admin import PlatformAdmin
@@ -17,6 +19,9 @@ metadata = SQLModel.metadata
 
 __all__ = [
     "ApiKey",
+    "EvaluationCase",
+    "EvaluationDataset",
+    "EvaluationRun",
     "GatewayRequest",
     "Invitation",
     "LoginLimit",

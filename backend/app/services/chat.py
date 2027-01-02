@@ -41,7 +41,9 @@ class ChatService:
             models.append((AUTO_MODEL, "ai-nexus", 0))
         return models
 
-    async def start(self, request: ChatRequest, principal: GatewayPrincipal) -> ChatRun:
+    async def start(
+        self, request: ChatRequest, principal: GatewayPrincipal, *, use_cache: bool = True
+    ) -> ChatRun:
         project = await self._routing.for_key(principal) if self._routing else None
         if self._routing is not None and project is None:
             raise Unauthorized("Invalid API key")
@@ -75,7 +77,13 @@ class ChatService:
         cache_status: Literal["HIT", "MISS"] | None = None
         cache_key = None
         cached = None
-        if self._cache is not None and ttl and cache_version and request.model != AUTO_MODEL:
+        if (
+            use_cache
+            and self._cache is not None
+            and ttl
+            and cache_version
+            and request.model != AUTO_MODEL
+        ):
             cache_key = self._cache.key(principal, cache_version, model.revision, primary_request)
             cached = await self._cache.get(cache_key)
             cache_status = "HIT" if cached is not None else "MISS"
