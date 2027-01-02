@@ -1,24 +1,27 @@
 import { useEffect, useState } from 'react';
 import { Alert, Badge, Button, Checkbox, CopyButton, Group, Loader, Paper, Stack, Text, TextInput, Title } from '@mantine/core';
+import { useDebouncedValue } from '@mantine/hooks';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ConfirmDialog, StatusBadge } from '../workspace/Feedback.jsx';
-import DataTable from '../workspace/DataTable.jsx';
-import { errorMessage, SessionExpired } from '../session.js';
+import { ConfirmDialog, StatusBadge } from '../components/Feedback.jsx';
+import DataTable from '../components/DataTable.jsx';
+import { errorMessage, SessionExpired } from '../hooks/useApi.js';
 
 export default function ApiKeys({ userId, path, request, onSignOut }) {
+  const [page, setPage] = useState(1);
+  const [search, setSearch] = useState('');
+  const [activeOnly, setActiveOnly] = useState(false);
+  const [query] = useDebouncedValue(search.trim(), 250);
   const queryClient = useQueryClient();
   const queryKey = ['project-api-keys', userId, path];
-  const { data: keys, error, isPending, refetch } = useQuery({
-    queryKey,
-    queryFn: ({ signal }) => request({ url: path, signal }),
+  const { data, error, isPending, refetch } = useQuery({
+    queryKey: [...queryKey, page, query, activeOnly],
+    queryFn: ({ signal }) => {
+      const params = new URLSearchParams({ page: String(page), search: query, active_only: String(activeOnly) });
+      return request({ url: `${path}/page?${params}`, signal });
+    },
     retry: false,
   });
   const [target, setTarget] = useState(null);
-  const [search, setSearch] = useState('');
-  const [activeOnly, setActiveOnly] = useState(false);
-  const query = search.trim().toLowerCase();
-  const visibleKeys = keys?.filter((key) => (!activeOnly || !key.revoked_at)
-    && [key.name, key.prefix].some((value) => value.toLowerCase().includes(query)));
   const [issued, setIssued] = useState(null);
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState('');
@@ -50,6 +53,7 @@ export default function ApiKeys({ userId, path, request, onSignOut }) {
     setIssued(null);
     void update({ url: path, method: 'post', data: { name } }, (result) => {
       setSearch('');
+      setPage(1);
       setIssued({ id: result.id, secret: result.secret });
       form.reset();
     });
@@ -67,7 +71,7 @@ export default function ApiKeys({ userId, path, request, onSignOut }) {
       <Stack>
         <Group gap="sm">
           <Title order={2}>Project API keys</Title>
-          {keys && <Badge color="teal" variant="light">{keys.filter((key) => !key.revoked_at).length} active</Badge>}
+          {data && <Badge color="teal" variant="light">{data.active} active</Badge>}
         </Group>
         {isPending && <Loader aria-label="Loading project API keys" />}
         {error && !(error instanceof SessionExpired) && (
@@ -78,16 +82,14 @@ export default function ApiKeys({ userId, path, request, onSignOut }) {
             </Group>
           </Alert>
         )}
-        {keys?.length === 0 && <Text c="dimmed">Create your first key to use this project in the playground or an API client.</Text>}
-        {keys?.length > 0 && (
-          <Group gap="sm">
+        <Group gap="sm">
             <TextInput type="search" aria-label="Search API keys" placeholder="Search by name or prefix"
-              style={{ flex: '1 1 15rem' }} value={search} onChange={(event) => setSearch(event.currentTarget.value)} />
-            <Checkbox label="Active only" checked={activeOnly} onChange={(event) => setActiveOnly(event.currentTarget.checked)} />
-          </Group>
-        )}
-        {keys?.length > 0 && <DataTable key={JSON.stringify([search, activeOnly])} label="Project API keys" rows={visibleKeys}
-          empty="No keys match the current filters." columns={[
+              style={{ flex: '1 1 15rem' }} maxLength={120} value={search} onChange={(event) => { setPage(1); setSearch(event.currentTarget.value); }} />
+            <Checkbox label="Active only" checked={activeOnly} onChange={(event) => { setPage(1); setActiveOnly(event.currentTarget.checked); }} />
+        </Group>
+        {data && <DataTable label="Project API keys" rows={data.items}
+          pagination={{ page, total: data.total, onChange: setPage }}
+          empty={query || activeOnly ? 'No keys match the current filters.' : 'No API keys yet.'} columns={[
             { title: 'Name', render: (key) => key.name },
             { title: 'Prefix', render: (key) => <code>{key.prefix}…</code> },
             { title: 'Created', render: (key) => key.created_at ? new Date(key.created_at).toLocaleDateString() : '—' },

@@ -1,12 +1,12 @@
-import { useState } from 'react';
 import { Alert, Button, Paper, Stack, Text, TextInput } from '@mantine/core';
 import { useForm } from '@mantine/form';
-import { errorMessage, SessionExpired } from '../session.js';
+import { useApi, SessionExpired } from '../hooks/useApi.js';
 import styles from './Workspace.module.css';
 
-export default function JoinOrganization({ request, onJoined, onSignOut, onCancel }) {
-  const [busy, setBusy] = useState(false);
-  const [failure, setFailure] = useState('');
+export default function JoinOrganization({ acceptInvitation, onJoined, onSignOut, onCancel }) {
+  const { execute, loading: busy, error: failure, reset } = useApi(
+    acceptInvitation, 'Could not accept the invitation. Try again.',
+  );
   const form = useForm({
     initialValues: { code: '' },
     validate: {
@@ -17,17 +17,17 @@ export default function JoinOrganization({ request, onJoined, onSignOut, onCance
 
   async function submit({ code }) {
     if (busy) return;
-    setBusy(true);
-    setFailure('');
+    let organization;
     try {
-      const organization = await request({ url: '/invitations/accept', method: 'post', data: { code: code.trim() } });
-      onJoined(organization);
+      organization = await execute(code.trim());
     } catch (error) {
-      if (error instanceof SessionExpired) onSignOut();
-      else setFailure(errorMessage(error, 'Could not accept the invitation. Try again.'));
-    } finally {
-      setBusy(false);
+      if (error instanceof SessionExpired) {
+        reset();
+        onSignOut();
+      }
+      return;
     }
+    onJoined(organization);
   }
 
   return (

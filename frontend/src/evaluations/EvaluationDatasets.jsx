@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Alert, Badge, Button, Group, Loader, Modal, Select, Stack, Text, TextInput, Title } from '@mantine/core';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import DataTable from '../workspace/DataTable.jsx';
-import { errorMessage, SessionExpired } from '../session.js';
+import DataTable from '../components/DataTable.jsx';
+import { errorMessage, SessionExpired } from '../hooks/useApi.js';
 import CaseForm, { CHECK_LABELS } from './CaseForm.jsx';
-import panels from '../workspace/ToolPanels.module.css';
+import panels from '../components/ToolPanels.module.css';
 
 export default function EvaluationDatasets({ path, request, userId, onSignOut, canEdit }) {
   const queryClient = useQueryClient();

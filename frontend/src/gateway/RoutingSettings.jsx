@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Alert, Badge, Button, Group, Paper, Select, Switch, SimpleGrid, Stack, Text, TextInput, Title } from '@mantine/core';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { errorMessage, SessionExpired } from '../session.js';
+import { errorMessage, SessionExpired } from '../hooks/useApi.js';
 
 function RoutingForm({ policy, models, save }) {
   const [primary, setPrimary] = useState(policy.primary_model);

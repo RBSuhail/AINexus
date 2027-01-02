@@ -1,41 +1,13 @@
 import { useEffect, useState } from 'react';
 import { Badge, Button, Drawer, Group, Paper, Progress, Select, SimpleGrid, Stack, Text, TextInput, Title } from '@mantine/core';
+import { useDebouncedValue } from '@mantine/hooks';
 import { useQuery } from '@tanstack/react-query';
-import { errorMessage, SessionExpired } from '../session.js';
-import DataTable from '../workspace/DataTable.jsx';
-import { Loading, LoadError } from '../workspace/Feedback.jsx';
-import { formatUsd } from './usage.js';
+import { errorMessage, SessionExpired } from '../hooks/useApi.js';
+import DataTable from '../components/DataTable.jsx';
+import { Loading, LoadError } from '../components/Feedback.jsx';
+import { duration, formatUsd } from './usage.js';
 import styles from './Gateway.module.css';
-
-function duration(start, end) {
-  return end ? Math.max(0, Date.parse(end) - Date.parse(start)) : null;
-}
-
-function RequestTrace({ trace }) {
-  const elapsed = duration(trace.started_at, trace.finished_at);
-  return <Stack>
-    <Text size="sm" className={styles.traceIdentity}>{trace.id}</Text>
-    <Text size="sm">{trace.model} · {trace.status}{elapsed === null ? '' : ` · ${elapsed} ms`}</Text>
-    <Text size="sm">{trace.input_tokens ?? '—'} input tokens · {trace.output_tokens ?? '—'} output tokens</Text>
-    {trace.error_code && <Text c="red" size="sm">{trace.error_code}</Text>}
-    <Title order={3}>Provider attempt timeline</Title>
-    {!trace.attempts.length && <Text size="sm" c="dimmed">No provider attempts recorded.</Text>}
-    {trace.attempts.map((attempt) => {
-      const offset = Math.max(0, Date.parse(attempt.started_at) - Date.parse(trace.started_at));
-      const length = duration(attempt.started_at, attempt.finished_at);
-      return <Stack gap={4} key={attempt.number}>
-        <Text size="sm">{attempt.number}. {attempt.model} · {attempt.status}</Text>
-        <Text size="xs" c="dimmed">+{offset} ms · {length === null ? 'In progress' : `${length} ms`}
-          {attempt.estimated_usd != null && ` · ${formatUsd(attempt.estimated_usd)} estimated`}
-          {attempt.error_code && ` · ${attempt.error_code}`}</Text>
-        {elapsed > 0 && length !== null && <div className={styles.timelineTrack} aria-hidden>
-          <span style={{ insetInlineStart: `${Math.min(100, offset / elapsed * 100)}%`,
-            width: `${Math.max(0, Math.min(100 - offset / elapsed * 100, length / elapsed * 100))}%` }} />
-        </div>}
-      </Stack>;
-    })}
-  </Stack>;
-}
+import RequestTrace from './RequestTrace.jsx';
 
 function ActivityChart({ daily }) {
   const highest = Math.max(1, ...daily.map(({ requests }) => requests));
@@ -70,6 +42,8 @@ function Metric({ label, value, detail }) {
 export default function ProjectUsage({ userId, path, request, onSignOut, overview, navigate }) {
   const [status, setStatus] = useState('all');
   const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const [debouncedSearch] = useDebouncedValue(search.trim(), 250);
   const [trace, setTrace] = useState(null);
   const [days, setDays] = useState('7');
   const { data, error, isPending, isFetching, refetch } = useQuery({
@@ -78,13 +52,21 @@ export default function ProjectUsage({ userId, path, request, onSignOut, overvie
     retry: false,
   });
 
-  useEffect(() => {
-    if (error instanceof SessionExpired) onSignOut();
-  }, [error, onSignOut]);
+  const tracePage = useQuery({
+    queryKey: ['project-traces', userId, path, days, debouncedSearch, status, page],
+    enabled: !overview,
+    retry: false,
+    queryFn: ({ signal }) => {
+      const query = new URLSearchParams({ days, search: debouncedSearch, page: String(page) });
+      if (status !== 'all') query.set('status', status);
+      return request({ url: `${path.slice(0, -"/usage".length)}/traces?${query}`, signal });
+    },
+  });
 
-  const recent = data?.recent_requests ?? [];
-  const filtered = recent.filter((item) => (status === 'all' || item.status === status)
-    && [item.id, item.model].some((text) => text.toLowerCase().includes(search.trim().toLowerCase())));
+  useEffect(() => {
+    if (error instanceof SessionExpired || tracePage.error instanceof SessionExpired) onSignOut();
+  }, [error, tracePage.error, onSignOut]);
+
   return (
     <Stack gap="lg">
       <Group justify="space-between" align="end">
@@ -92,8 +74,11 @@ export default function ProjectUsage({ userId, path, request, onSignOut, overvie
           { value: '1', label: 'Last 24 hours' },
           { value: '7', label: 'Last 7 days' },
           { value: '30', label: 'Last 30 days' },
-        ]} value={days} onChange={setDays} allowDeselect={false} />
-        <Button variant="default" loading={isFetching} onClick={() => refetch()}>Refresh usage</Button>
+        ]} value={days} onChange={(value) => { setPage(1); setDays(value); }} allowDeselect={false} />
+        <Button variant="default" loading={isFetching || tracePage.isFetching} onClick={() => {
+          void refetch();
+          if (!overview) void tracePage.refetch();
+        }}>Refresh usage</Button>
       </Group>
       {isPending && <Loading label="Loading usage…" />}
       {error && !(error instanceof SessionExpired) && (
@@ -126,23 +111,26 @@ export default function ProjectUsage({ userId, path, request, onSignOut, overvie
             </Stack>
           </Paper>
           {!overview && <Stack gap="sm">
-            <Title order={2}>Recent requests</Title>
-            <Text size="xs" c="dimmed">Filters apply to the latest 25 requests in the selected period.</Text>
+            <Title order={2}>Project requests</Title>
             <Group align="end">
-              <TextInput label="Filter recent requests" placeholder="Model or request ID" value={search}
-                onChange={(event) => setSearch(event.currentTarget.value)} />
-              <Select label="Request status" value={status} allowDeselect={false} onChange={setStatus}
-                data={[{ value: 'all', label: 'All statuses' }, ...[...new Set(recent.map((item) => item.status))]]} />
+              <TextInput label="Filter project requests" placeholder="Model or request ID" value={search}
+                maxLength={120} onChange={(event) => { setPage(1); setSearch(event.currentTarget.value); }} />
+              <Select label="Request status" value={status} allowDeselect={false} onChange={(value) => { setPage(1); setStatus(value); }}
+                data={[{ value: 'all', label: 'All statuses' }, 'completed', 'failed', 'running', 'cancelled']} />
             </Group>
-            <DataTable key={JSON.stringify([days, search, status])} label="Recent requests" rows={filtered}
-              empty={recent.length ? 'No requests match these filters.' : 'No chat requests in this period.'}
+            {tracePage.isPending && <Loading label="Loading requests…" />}
+            {tracePage.error && !(tracePage.error instanceof SessionExpired) &&
+              <LoadError message={errorMessage(tracePage.error, 'Could not load project requests.')} retry={tracePage.refetch} />}
+            {tracePage.data && <DataTable label="Project requests" rows={tracePage.data.items}
+              pagination={{ page, onChange: setPage, total: tracePage.data.total }}
+              empty="No requests match these filters."
               columns={[
                 { title: 'Model', render: (item) => <Text size="sm">{item.model}</Text> },
                 { title: 'Status', render: (item) => <Badge variant="light" color={item.status === 'completed' ? 'teal' : item.status === 'failed' ? 'red' : 'gray'}>{item.status}</Badge> },
                 { title: 'Started', render: (item) => new Date(item.started_at).toLocaleString() },
                 { title: 'Duration', render: (item) => item.finished_at ? `${duration(item.started_at, item.finished_at)} ms` : '—' },
                 { title: 'Trace', render: (item) => <Button size="xs" variant="subtle" onClick={() => setTrace(item)}>View trace</Button> },
-              ]} />
+              ]} />}
           </Stack>}
           <Drawer opened={Boolean(trace)} onClose={() => setTrace(null)} title="Request trace" position="right" size="lg">
             {trace && <RequestTrace trace={trace} />}

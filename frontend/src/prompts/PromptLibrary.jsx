@@ -3,13 +3,14 @@ import {
   Alert, Badge, Button, Group, Input, Loader, Modal, Paper, Select, SimpleGrid, Stack, Tabs, Text, TextInput, Textarea, Title,
 } from '@mantine/core';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { errorMessage, SessionExpired } from '../session.js';
+import { errorMessage, SessionExpired } from '../hooks/useApi.js';
 import { renderTemplate, templateDiff, templateVariables } from './template.js';
-import panels from '../workspace/ToolPanels.module.css';
+import panels from '../components/ToolPanels.module.css';
+import editor from './PromptEditor.module.css';
 
 function HighlightedTemplate({ text }) {
   return text.split(/(\{\{\s*[A-Za-z_][A-Za-z0-9_]*\s*\}\})/g).map((part, index) =>
-    index % 2 ? <mark className={panels.variable} key={index}>{part}</mark> : part);
+    index % 2 ? <mark className={editor.variable} key={index}>{part}</mark> : part);
 }
 
 function TemplateText({ children }) {
@@ -21,11 +22,11 @@ function TemplateEditor({ value, onChange, readOnly, disabled }) {
   const backdrop = useRef(null);
 
   return <Input.Wrapper id={id} label="Draft template" description="Use {{name}} for template variables. Save with Ctrl or ⌘ + S.">
-    <div className={panels.editorShell}>
-      <pre className={panels.editorBackdrop} ref={backdrop} aria-hidden>
+    <div className={editor.editorShell}>
+      <pre className={editor.editorBackdrop} ref={backdrop} aria-hidden>
         <HighlightedTemplate text={value} />{' '}
       </pre>
-      <textarea id={id} aria-describedby={`${id}-description`} className={panels.editor} rows={10}
+      <textarea id={id} aria-describedby={`${id}-description`} className={editor.editor} rows={10}
         maxLength={20000} value={value} readOnly={readOnly} disabled={disabled} spellCheck={false}
         onChange={(event) => onChange(event.currentTarget.value)}
         onScroll={(event) => { backdrop.current.scrollTop = event.currentTarget.scrollTop; }}
@@ -112,7 +113,7 @@ function PromptEditor({ initial, path, request, reportError, reload, updateDetai
             <TemplateEditor value={draft} onChange={(value) => { setDraft(value); setMessage(''); }}
               readOnly={!canEdit} disabled={busy} />
             {canEdit && (
-              <Group className={panels.stickyActions}>
+              <Group className={editor.stickyActions}>
                 <Button type="submit" disabled={busy || !dirty || !draft.trim()}>Save draft</Button>
                 <Button variant="light" onClick={publish}
                   disabled={busy || dirty || versions[0]?.template === saved.draft}>Publish version</Button>
@@ -178,7 +179,7 @@ function PromptEditor({ initial, path, request, reportError, reload, updateDetai
               </Group>
               {comparedVersion && selectedVersion && <pre aria-label="Version diff" className={`${panels.code} ${panels.inset}`}>
                 {templateDiff(comparedVersion.template, selectedVersion.template).map(([change, line], index) => (
-                  <span key={index} data-change={change} className={panels.diffLine}>{change} {line}{'\n'}</span>
+                  <span key={index} data-change={change} className={editor.diffLine}>{change} {line}{'\n'}</span>
                 ))}
               </pre>}
               <SimpleGrid cols={{ base: 1, md: comparedVersion ? 2 : 1 }}>

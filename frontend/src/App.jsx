@@ -1,20 +1,20 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import {
   Alert, Button, Center, Container, Loader, Paper, PasswordInput, Stack, Text, TextInput, Title,
 } from '@mantine/core';
 import { useForm } from '@mantine/form';
-import { authenticate, errorMessage, refreshSession } from './session.js';
-import Appearance from './workspace/Appearance.jsx';
+import { useApi } from './hooks/useApi.js';
+import { signIn, useSession } from './hooks/useSession.js';
 import Brand from './workspace/Brand.jsx';
 import styles from './App.module.css';
 
+const Appearance = lazy(() => import('./workspace/Appearance.jsx'));
 const Workspace = lazy(() => import('./Workspace.jsx'));
 
 function SignIn({ onSession }) {
   const [capsLock, setCapsLock] = useState(false);
   const [mode, setMode] = useState('login');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
+  const { execute, loading: busy, error, reset } = useApi(signIn, 'Authentication failed.');
   const form = useForm({
     initialValues: { email: '', password: '' },
     validate: {
@@ -24,15 +24,14 @@ function SignIn({ onSession }) {
   });
 
   async function submit(values) {
-    setBusy(true);
-    setError('');
+    if (busy) return;
+    let userId;
     try {
-      onSession(await authenticate(mode, values));
-    } catch (error) {
-      setError(errorMessage(error, 'Authentication failed'));
-    } finally {
-      setBusy(false);
+      userId = await execute(mode, values);
+    } catch {
+      return;
     }
+    onSession(userId);
   }
 
   const loggingIn = mode === 'login';
@@ -41,7 +40,7 @@ function SignIn({ onSession }) {
       <section className={styles.authIntro} aria-labelledby="brand-intro">
         <div className={styles.introHeader}>
           <Brand />
-          <Appearance />
+          <Suspense fallback={null}><Appearance /></Suspense>
         </div>
         <div className={styles.introCopy}>
           <p id="brand-intro" className={styles.introTitle}>One workspace for your AI models</p>
@@ -79,7 +78,7 @@ function SignIn({ onSession }) {
                 onClick={() => {
                   form.setFieldValue('password', '');
                   form.clearErrors();
-                  setError('');
+                  reset();
                   setMode(loggingIn ? 'register' : 'login');
                 }}
               >
@@ -95,36 +94,23 @@ function SignIn({ onSession }) {
 }
 
 export default function App() {
-  const [session, setSession] = useState(undefined);
-  const [restoreFailed, setRestoreFailed] = useState(false);
-  const [restoreAttempt, setRestoreAttempt] = useState(0);
-  const endSession = useCallback(() => setSession(null), []);
-
-  useEffect(() => {
-    let cancelled = false;
-    refreshSession().then((data) => {
-      if (!cancelled) setSession(data);
-    }).catch(() => {
-      if (!cancelled) setRestoreFailed(true);
-    });
-    return () => { cancelled = true; };
-  }, [restoreAttempt]);
+  const { userId, setUserId, endSession, restoreFailed, retryRestore } = useSession();
 
   if (restoreFailed) return (
     <Container size={420} className={styles.auth}>
       <Stack>
         <Alert color="red" role="alert">Could not restore your session.</Alert>
-        <Button onClick={() => { setRestoreFailed(false); setRestoreAttempt((count) => count + 1); }}>
+        <Button onClick={retryRestore}>
           Retry
         </Button>
       </Stack>
     </Container>
   );
-  if (session === undefined) return <Center component="main" mih="100dvh"><Loader role="status" aria-label="Restoring session" /></Center>;
-  if (!session) return <SignIn onSession={setSession} />;
+  if (userId === undefined) return <Center component="main" mih="100dvh"><Loader role="status" aria-label="Restoring session" /></Center>;
+  if (!userId) return <SignIn onSession={setUserId} />;
   return (
     <Suspense fallback={<Center component="main" mih="100dvh"><span role="status">Loading workspace…</span></Center>}>
-      <Workspace key={session.user_id} userId={session.user_id} onSignOut={endSession} />
+      <Workspace key={userId} userId={userId} onSignOut={endSession} />
     </Suspense>
   );
 }

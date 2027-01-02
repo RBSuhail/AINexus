@@ -1,0 +1,49 @@
+.panel {
+  min-width: 0;
+  border-color: var(--nexus-border);
+}
+
+.inset {
+  min-width: 0;
+  padding: var(--mantine-spacing-md);
+  border: 1px solid var(--nexus-border);
+  border-radius: var(--mantine-radius-md);
+  background: var(--nexus-inset);
+}
+
+.code {
+  margin: 0;
+  color: var(--nexus-ink);
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.65;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.toolbarPicker {
+  flex: 1 1 16rem;
+  min-width: 0;
+  max-width: 32rem;
+}
+
+.toolbarPicker :global(.mantine-Select-input) {
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 30em) {
+  .toolbar > button {
+    width: 100%;
+  }
+
+  .inset {
+    padding: var(--mantine-spacing-sm);
+  }
+}

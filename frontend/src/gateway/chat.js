@@ -41,7 +41,7 @@ export function exportChatCode(options, origin) {
   ].join('\n');
 }
 
-export async function* streamChat({ key, signal, onCacheStatus, onUsage, onModel, ...options }) {
+export async function* streamChat({ key, signal, onCacheStatus, onUsage, onModel, onMetadata, ...options }) {
   const response = await fetch('/v1/chat/completions', {
     method: 'POST',
     credentials: 'omit',
@@ -71,6 +71,7 @@ export async function* streamChat({ key, signal, onCacheStatus, onUsage, onModel
         if (chunk.error) throw new Error(chunk.error.message || 'The provider stream failed.');
         if (chunk.usage) onUsage?.(chunk.usage);
         if (chunk.model) onModel?.(chunk.model);
+        onMetadata?.({ id: chunk.id, model: chunk.model, finishReason: chunk.choices?.[0]?.finish_reason });
         const text = chunk.choices?.[0]?.delta?.content;
         if (text) yield text;
       }

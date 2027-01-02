@@ -221,3 +221,8 @@
   .toolSearch :global(.mantine-Input-section)[data-position='right'] { display: none; }
   .navigation { padding-bottom: max(1rem, env(safe-area-inset-bottom)); }
 }
+
+.playgroundCanvas {
+  width: 100%;
+  min-width: 0;
+}

@@ -11,9 +11,9 @@ export const CHECK_LABELS = {
 
 const CHECK_OPTIONS = Object.entries(CHECK_LABELS).map(([value, label]) => ({ value, label }));
 
-export default function CaseForm({ testCase, onSave, onCancel, busy }) {
+export default function CaseForm({ testCase, initialVariables, responseText, onSave, onCancel, busy }) {
   const nextId = useRef(0);
-  const [variables, setVariables] = useState(() => Object.entries(testCase?.variables ?? {})
+  const [variables, setVariables] = useState(() => Object.entries(testCase?.variables ?? initialVariables ?? {})
     .map(([name, value], index) => ({ id: `existing-${index}`, name, value })));
   const [name, setName] = useState(testCase?.name ?? '');
   const [checkType, setCheckType] = useState(testCase?.check_type ?? 'contains_text');
@@ -97,10 +97,17 @@ export default function CaseForm({ testCase, onSave, onCancel, busy }) {
       <Select label="Response check" data={CHECK_OPTIONS} value={checkType} allowDeselect={false}
         onChange={setCheckType} disabled={busy} />
       {(checkType === 'exact_match' || checkType === 'contains_text') && (
-        <Textarea label="Expected text" value={expected} maxLength={20000} disabled={busy}
-          required={checkType === 'contains_text'}
-          description={checkType === 'exact_match' ? 'Match the entire response exactly, including spaces.' : 'Find this text anywhere in the response.'}
-          onChange={(event) => setExpected(event.currentTarget.value)} />
+        <Stack gap="xs">
+          <Textarea label="Expected text" value={expected} maxLength={20000} disabled={busy}
+            required={checkType === 'contains_text'}
+            description={checkType === 'exact_match' ? 'Match the entire response exactly, including spaces.' : 'Find this text anywhere in the response.'}
+            onChange={(event) => setExpected(event.currentTarget.value)} />
+          {responseText && responseText.length <= 20000 && <Group>
+            <Button variant="subtle" size="compact-sm" disabled={busy} onClick={() => setExpected(responseText)}>
+              Use response as expected text
+            </Button>
+          </Group>}
+        </Stack>
       )}
       {checkType === 'rubric' && (
         <>

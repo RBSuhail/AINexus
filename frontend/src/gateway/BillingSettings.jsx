@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Alert, Button, Group, Paper, Progress, Stack, Tabs, Text, TextInput, Title } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
-import { errorMessage, SessionExpired } from '../session.js';
-import DataTable from '../workspace/DataTable.jsx';
+import { errorMessage, SessionExpired } from '../hooks/useApi.js';
+import DataTable from '../components/DataTable.jsx';
 import { formatUsd } from './usage.js';
 import styles from './Gateway.module.css';
 

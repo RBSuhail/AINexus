@@ -4,7 +4,7 @@ import {
 } from '@mantine/core';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { formatUsd } from './usage.js';
-import { errorMessage, SessionExpired } from '../session.js';
+import { errorMessage, SessionExpired } from '../hooks/useApi.js';
 
 const PROVIDERS = [
   { id: 'openai', label: 'OpenAI' },

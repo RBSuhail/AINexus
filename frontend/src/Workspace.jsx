@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import {
   Alert, AppShell, Burger, Button, CopyButton, Group, Loader, Modal, Paper, Select, SimpleGrid,
   Stack, Text, TextInput, Title,
@@ -7,16 +7,17 @@ import { useQueryClient } from '@tanstack/react-query';
 import { notifications } from '@mantine/notifications';
 import IconArrowRight from '@tabler/icons-react/icons/IconArrowRight';
 import IconFolderPlus from '@tabler/icons-react/icons/IconFolderPlus';
-import { errorMessage, SessionExpired, signOut, workspaceRequest } from './session.js';
-import Playground from './gateway/Playground.jsx';
+import { api as managementApi, errorMessage, SessionExpired, useApi, useWorkspaceApi } from './hooks/useApi.js';
+import { useOrganizations, useProjects, useWorkspaceCapabilities, workspaceKeys } from './hooks/useWorkspaceData.js';
 import JoinOrganization from './workspace/JoinOrganization.jsx';
 import WorkspaceHeader from './workspace/WorkspaceHeader.jsx';
-import { PageHeader } from './workspace/Feedback.jsx';
+import { PageHeader } from './components/Feedback.jsx';
 import Navigation, {
   JOIN_PAGE, ORGANIZATION_PAGES, PROJECT_PAGES, ToolSearch,
 } from './workspace/Navigation.jsx';
 import styles from './workspace/Workspace.module.css';
 
+const Playground = lazy(() => import('./gateway/Playground.jsx'));
 const ApiKeys = lazy(() => import('./gateway/ApiKeys.jsx'));
 const BillingSettings = lazy(() => import('./gateway/BillingSettings.jsx'));
 const ProjectUsage = lazy(() => import('./gateway/ProjectUsage.jsx'));
@@ -109,87 +110,62 @@ function InvitationForm({ organization, createInvitation }) {
   );
 }
 
-function OrganizationWorkspace({ userId, request, onSignOut, logout, signingOut }) {
+function OrganizationWorkspace({ userId, api, onSignOut, logout, signingOut }) {
+  const { request } = api;
   const queryClient = useQueryClient();
   const selectionKey = `nexus_organization_${userId}`;
   const [selectedId, setSelectedId] = useState(() => sessionStorage.getItem(selectionKey));
   const [selectedProjectId, setSelectedProjectId] = useState(null);
-  const [organizations, setOrganizations] = useState(null);
-  const [projects, setProjects] = useState({ organizationId: null, items: null });
-  const [organizationError, setOrganizationError] = useState('');
-  const [projectError, setProjectError] = useState(null);
-  const [reload, setReload] = useState(0);
-  const [reloadProjects, setReloadProjects] = useState(0);
   const [handoff, setHandoff] = useState(null);
   const [page, setPage] = useState('playground');
   const [mobileOpen, setMobileOpen] = useState(false);
   const [projectModal, setProjectModal] = useState(false);
   const main = useRef(null);
   const menuButton = useRef(null);
+  const organizationList = useOrganizations(userId, api);
+  const organizations = organizationList.data;
   const organization = organizations?.find((item) => item.id === selectedId) ?? organizations?.[0];
   const organizationId = organization?.id;
   const projectPath = organizationId ? `/organizations/${organizationId}/projects` : null;
+  const projectList = useProjects(userId, organizationId, api);
   const canCreateProject = ['owner', 'admin', 'developer'].includes(organization?.role);
   const isOrganizationAdministrator = ['owner', 'admin'].includes(organization?.role);
 
-  const handleError = useCallback((error, showError) => {
-    if (error instanceof SessionExpired) onSignOut();
-    else showError(errorMessage(error, 'Request failed. Try again.'));
-  }, [onSignOut]);
-
   useEffect(() => {
-    const controller = new AbortController();
-    request({ url: '/organizations', signal: controller.signal }).then((data) => {
-      if (!controller.signal.aborted) setOrganizations(data);
-    }).catch((error) => {
-      if (!controller.signal.aborted) handleError(error, setOrganizationError);
-    });
-    return () => controller.abort();
-  }, [request, handleError, reload]);
-
-  useEffect(() => {
-    if (!projectPath) return;
-    const controller = new AbortController();
-    request({ url: projectPath, signal: controller.signal }).then((items) => {
-      if (!controller.signal.aborted) setProjects({ organizationId, items });
-    }).catch((error) => {
-      if (!controller.signal.aborted) {
-        handleError(error, (message) => setProjectError({ organizationId, message }));
-      }
-    });
-    return () => controller.abort();
-  }, [projectPath, organizationId, request, handleError, reloadProjects]);
+    if (organizationList.error instanceof SessionExpired || projectList.error instanceof SessionExpired) {
+      onSignOut();
+    }
+  }, [organizationList.error, projectList.error, onSignOut]);
 
   function selectOrganization(id) {
     if (!id || id === organizationId) return;
     sessionStorage.setItem(selectionKey, id);
     setSelectedProjectId(null);
-    setProjects({ organizationId: null, items: null });
-    setProjectError(null);
     setSelectedId(id);
     navigate('playground');
   }
 
   function addOrganization(data) {
-    setOrganizations((current) => [...(current ?? []).filter((item) => item.id !== data.id), data]);
+    queryClient.setQueryData(workspaceKeys.organizations(userId), (current) => [...(current ?? []).filter((item) => item.id !== data.id), data]);
     selectOrganization(data.id);
   }
 
-  async function mutate(url, data, apply) {
+  async function mutate(action, apply) {
     try {
-      const result = await request({ url, method: 'post', data });
+      const result = await action();
       apply?.(result);
       return result;
     } catch (error) {
-      handleError(error, (message) => notifications.show({ color: 'red', message }));
+      if (error instanceof SessionExpired) onSignOut();
+      else notifications.show({ color: 'red', message: errorMessage(error, 'Request failed. Try again.') });
       return null;
     }
   }
 
-  const visibleProjects = projects.organizationId === organization?.id ? projects.items : null;
+  const visibleProjects = projectList.data ?? null;
   const activeProject = visibleProjects?.find((project) => project.id === selectedProjectId)
     ?? visibleProjects?.[0];
-  const projectFailed = Boolean(organization && projectError?.organizationId === organization.id);
+  const projectFailed = Boolean(projectList.error && !(projectList.error instanceof SessionExpired));
   const isProjectPage = PROJECT_PAGES.some((item) => item.id === page);
   const pageOption = PAGES.find((item) => item.id === page);
   let activePage = page;
@@ -200,6 +176,7 @@ function OrganizationWorkspace({ userId, request, onSignOut, logout, signingOut 
   const pageLabel = activePage === 'playground' && !activeProject
     ? 'Projects' : PAGES.find((item) => item.id === activePage).label;
   const projectScope = activeProject ? `${projectPath}/${activeProject.id}` : null;
+  const showPlayground = activePage === 'playground' && Boolean(projectScope);
 
   function navigate(nextPage, payload = null) {
     setHandoff(payload && { ...payload, projectScope });
@@ -210,12 +187,13 @@ function OrganizationWorkspace({ userId, request, onSignOut, logout, signingOut 
   }
 
   function createProject(name) {
-    return mutate(projectPath, { name }, (created) => {
+    return mutate(() => api.projects.create(organizationId, name), (created) => {
       setSelectedProjectId(created.id);
-      setProjects((current) => current.organizationId === organizationId
-        ? { organizationId, items: [...(current.items ?? []).filter(({ id }) => id !== created.id), created] }
-        : current);
-      setReloadProjects((count) => count + 1);
+      const key = workspaceKeys.projects(userId, organizationId);
+      queryClient.setQueryData(key, (current = []) => [
+        ...current.filter(({ id }) => id !== created.id), created,
+      ]);
+      void queryClient.invalidateQueries({ queryKey: key });
       setProjectModal(false);
       navigate('playground');
     });
@@ -224,7 +202,7 @@ function OrganizationWorkspace({ userId, request, onSignOut, logout, signingOut 
   function renderContent() {
     switch (activePage) {
       case 'join':
-        return <JoinOrganization request={request} onSignOut={onSignOut}
+        return <JoinOrganization acceptInvitation={api.organizations.acceptInvitation} onSignOut={onSignOut}
           onCancel={organization ? () => navigate('playground') : undefined}
           onJoined={(joined) => {
             addOrganization(joined);
@@ -234,10 +212,10 @@ function OrganizationWorkspace({ userId, request, onSignOut, logout, signingOut 
       case 'members':
         return (
           <SimpleGrid cols={{ base: 1, lg: 2 }} style={{ alignItems: 'start' }}>
-            <MembersList key={organization.id} userId={userId} organizationId={organization.id}
+            <MembersList key={organization.id} userId={userId} organizationId={organization.id} role={organization.role}
               request={request} onSignOut={onSignOut} />
             <InvitationForm key={`invite-${organization.id}`} organization={organization}
-              createInvitation={(data) => mutate(`/organizations/${organization.id}/invitations`, data, () => {
+              createInvitation={(data) => mutate(() => api.organizations.createInvitation(organization.id, data), () => {
                 void queryClient.invalidateQueries({ queryKey: ['pending-invitations', userId, organization.id] });
               })} />
           </SimpleGrid>
@@ -253,11 +231,8 @@ function OrganizationWorkspace({ userId, request, onSignOut, logout, signingOut 
           return (
             <Alert color="red" role="alert">
               <Group justify="space-between">
-                {projectError.message}
-                <Button onClick={() => {
-                  setProjectError(null);
-                  setReloadProjects((count) => count + 1);
-                }}>Retry</Button>
+                {errorMessage(projectList.error, 'Could not load projects.')}
+                <Button onClick={() => projectList.refetch()}>Retry</Button>
               </Group>
             </Alert>
           );
@@ -294,7 +269,8 @@ function OrganizationWorkspace({ userId, request, onSignOut, logout, signingOut 
         if (activePage === 'routing') return <RoutingSettings key={activeProject.id} userId={userId}
           organizationId={organizationId} path={`${projectScope}/routing`} request={request} onSignOut={onSignOut} />;
         return <Playground key={activeProject.id} initialPrompt={handoff?.projectScope === projectScope ? handoff.prompt : undefined}
-          openKeys={isOrganizationAdministrator ? () => navigate('keys') : undefined} />;
+          openKeys={isOrganizationAdministrator ? () => navigate('keys') : undefined} request={request} userId={userId}
+          projectScope={projectScope} canEdit={canCreateProject} canReadTrace={isOrganizationAdministrator} onSignOut={onSignOut} />;
     }
   }
 
@@ -319,7 +295,7 @@ function OrganizationWorkspace({ userId, request, onSignOut, logout, signingOut 
           aria-expanded={mobileOpen} aria-controls="workspace-menu" />}
         search={organization && <ToolSearch admin={isOrganizationAdministrator} hasProject={Boolean(activeProject)}
           navigate={navigate} />}
-        account={{ userId, request, onSignOut, switcher, logout, signingOut,
+        account={{ userId, loadProfile: api.profile, onSignOut, switcher, logout, signingOut,
           openKeys: activeProject && isOrganizationAdministrator ? () => navigate('keys') : undefined }}
       />
       <AppShell.Navbar id="workspace-menu" data-menu-open={mobileOpen}>
@@ -335,18 +311,18 @@ function OrganizationWorkspace({ userId, request, onSignOut, logout, signingOut 
           page={activePage} navigate={navigate} />
       </AppShell.Navbar>
       <AppShell.Main id="workspace-content" ref={main} tabIndex={-1}>
-        <div className={styles.canvas}>
-          {organizationError ? (
+        <div className={showPlayground ? styles.playgroundCanvas : styles.canvas}>
+          {organizationList.error && !(organizationList.error instanceof SessionExpired) ? (
             <Alert color="red" role="alert">
               <Group justify="space-between">
-                {organizationError}
-                <Button onClick={() => { setOrganizationError(''); setReload((count) => count + 1); }}>Retry</Button>
+                {errorMessage(organizationList.error, 'Could not load organizations.')}
+                <Button onClick={() => organizationList.refetch()}>Retry</Button>
               </Group>
             </Alert>
-          ) : organizations === null ? <Loader aria-label="Loading organizations" /> : (
+          ) : !organizations ? <Loader aria-label="Loading organizations" /> : (
             <Stack gap="lg">
-              <PageHeader title={pageLabel}
-                description={(activePage !== 'playground' || activeProject) ? PAGE_DETAILS[activePage] : undefined} />
+              {!showPlayground && <PageHeader title={pageLabel}
+                description={activePage === 'playground' ? undefined : PAGE_DETAILS[activePage]} />}
               <Suspense fallback={<Text size="sm" role="status">Loading {pageLabel.toLowerCase()}…</Text>}>
                 {renderContent()}
               </Suspense>
@@ -362,43 +338,31 @@ function OrganizationWorkspace({ userId, request, onSignOut, logout, signingOut 
 }
 
 export default function Workspace({ userId, onSignOut }) {
-  const [capabilities, setCapabilities] = useState(null);
-  const [error, setError] = useState('');
-  const [reload, setReload] = useState(0);
-  const [signingOut, setSigningOut] = useState(false);
-  const request = useCallback((options) => workspaceRequest(userId, options), [userId]);
+  const api = useWorkspaceApi(userId);
+  const { data: capabilities, error, refetch } = useWorkspaceCapabilities(userId, api);
+  const { execute: executeSignOut, loading: signingOut } = useApi(managementApi.auth.logout);
 
   useEffect(() => {
-    const controller = new AbortController();
-    request({ url: '/organizations/capabilities', signal: controller.signal }).then((data) => {
-      if (!controller.signal.aborted) setCapabilities(data);
-    }).catch((error) => {
-      if (controller.signal.aborted) return;
-      if (error instanceof SessionExpired) onSignOut();
-      else setError(errorMessage(error, 'Could not load workspace access.'));
-    });
-    return () => controller.abort();
-  }, [request, onSignOut, reload]);
+    if (error instanceof SessionExpired) onSignOut();
+  }, [error, onSignOut]);
 
   async function logout() {
-    setSigningOut(true);
     try {
-      await signOut();
+      await executeSignOut();
       onSignOut();
     } catch (error) {
       notifications.show({ color: 'red', message: errorMessage(error, 'Could not sign out. Try again.') });
-      setSigningOut(false);
     }
   }
 
   if (!capabilities) {
     return (
       <div className={styles.canvas}>
-        {error ? (
+        {error && !(error instanceof SessionExpired) ? (
           <Alert color="red" role="alert">
             <Group>
-              {error}
-              <Button onClick={() => { setError(''); setReload((count) => count + 1); }}>Retry</Button>
+              {errorMessage(error, 'Could not load workspace access.')}
+              <Button onClick={() => refetch()}>Retry</Button>
             </Group>
           </Alert>
         ) : <Loader aria-label="Loading workspace access" />}
@@ -406,10 +370,10 @@ export default function Workspace({ userId, onSignOut }) {
     );
   }
 
-  const props = { userId, request, onSignOut, logout, signingOut };
+  const props = { userId, onSignOut, logout, signingOut };
   return capabilities.can_create_organization
     ? <Suspense fallback={<div className={styles.canvas} role="status">Loading organization setup…</div>}>
-        <PlatformSetup {...props} />
+        <PlatformSetup {...props} request={api.request} />
       </Suspense>
-    : <OrganizationWorkspace {...props} />;
+    : <OrganizationWorkspace {...props} api={api} />;
 }

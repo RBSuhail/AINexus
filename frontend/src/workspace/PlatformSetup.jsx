@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Alert, AppShell, Badge, Button, Checkbox, CopyButton, Group, Paper, SimpleGrid, Stack, Text, TextInput, Title } from '@mantine/core';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { errorMessage, SessionExpired } from '../session.js';
+import { api, errorMessage, SessionExpired } from '../hooks/useApi.js';
 import WorkspaceHeader from './WorkspaceHeader.jsx';
 import styles from './Workspace.module.css';
 
@@ -100,7 +100,7 @@ export default function PlatformSetup({ userId, request, onSignOut, logout, sign
     <AppShell header={{ height: 64 }} padding={0} classNames={{ header: styles.header, main: styles.main }}>
       <a className="nexus-skip-link" href="#platform-content">Skip to content</a>
       <WorkspaceHeader breadcrumbs={['Administration', 'Organization setup']}
-        account={{ userId, request, onSignOut, logout, signingOut, platformAdmin: true }} />
+        account={{ userId, loadProfile: (signal) => api.auth.profile(userId, signal), onSignOut, logout, signingOut, platformAdmin: true }} />
       <AppShell.Main id="platform-content" tabIndex={-1}>
         <div className={styles.canvas}>
           <Stack gap="xl">

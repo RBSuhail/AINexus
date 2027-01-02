@@ -48,6 +48,12 @@ bun run preview
 
 Use the preview URL printed by Vite, sign in, and open the screen you want to audit. Compare runs with the same page, device profile, and throttling. The development server includes source and tooling that are absent from the production build.
 
+## Frontend structure
+
+- `src/components/` holds shared tables, page headers, dialogs, and feedback UI.
+- `src/hooks/useApi.js` owns the SuperAgent request handler, HTTP methods, API groups, and in-memory session refresh. Use `useApi` for form actions and TanStack Query for shared server data. The same-origin base path defaults to `/api/v1` and can be configured with `VITE_API_BASE_URL`.
+- `src/workspace/` holds the authenticated shell. Gateway, prompt, and evaluation code lives in its corresponding feature folder.
+
 ## Backend structure
 
 | Package | Responsibility |
@@ -127,7 +133,7 @@ If no fallback is available, the gateway retries a provider once for a failed co
 
 ## Project usage and organization budgets
 
-Organization owners and admins can open **Project usage** after sending a chat request. Refresh the panel to see request status, latency, reported token counts, cache hits, and provider attempts. Token totals include cached replies. The history stores request metadata, model IDs, and sanitized error codes. It does not store prompts, replies, or API keys. The dashboard shows admitted chat requests, including budget rejections, and their latest 25 traces for the selected period.
+Organization owners and admins can open **Project usage** after sending a chat request. Refresh the panel to see request status, latency, reported token counts, cache hits, and provider attempts. Token totals include cached replies. The history stores request metadata, model IDs, and sanitized error codes. It does not store prompts, replies, or API keys. The dashboard shows admitted chat requests, including budget rejections. **Usage & traces** searches recorded requests by model or request ID, filters by status, and paginates the selected period of up to 30 days. The timeline shows recorded provider attempts.
 
 In **Organization billing**, save input and output prices in USD per million tokens for a configured live model. Each update creates a new price version. An attempt retains the price version that applied when it started. The dashboard calculates estimates from reported token counts and those configured rates. Mock and cached replies contribute no provider charges.
 
@@ -137,7 +143,7 @@ The budget limits gateway authorizations based on configured prices and reservat
 
 ## Employee onboarding
 
-Employees sign in and use **Join an organization** with an invitation code. Organization owners and admins can open **Members** to see the roster and generate invitation codes. The platform admin can only create organizations and issue first-owner invitations in the separate **Organization setup** portal. They have no organization membership or access to projects, keys, providers, billing, or usage. The invitee signs in with the invited email and accepts the code under **Join an organization**. An organization role does not grant permission to create another organization.
+Employees sign in and use **Join an organization** with an invitation code. Organization owners and admins can open **Members** to see the roster, generate invitation codes, and revoke pending member invitations. Owners can also revoke pending admin invitations. The platform admin can only create organizations and issue first-owner invitations in the separate **Organization setup** portal. They have no organization membership or access to projects, keys, providers, billing, or usage. The invitee signs in with the invited email and accepts the code under **Join an organization**. An organization role does not grant permission to create another organization.
 
 To set up the single platform administrator, run this from `backend` after applying migrations:
 
@@ -166,7 +172,7 @@ Owners, admins, and developers can manage datasets and cases. Viewers can read t
 
 Publish a template under **Prompts**. Then open **Evaluations → Runs**, select a dataset and the published version, and click **Run with mock**. For example, publish `Hello {{customer_name}}!` and run a case with `customer_name = Taylor`. The mock returns `Mock response: Hello Taylor!`, which passes a **Contains text** check for `Hello Taylor`.
 
-Runs accept up to 50 cases. Recent runs show per-case pass, fail, or error results, token counts, and the mock output. Missing variables appear as case errors. Each saved run keeps the case inputs and expected results it used, so editing or deleting the dataset does not alter the run. The mock exercises the workflow without measuring live model quality.
+Runs accept up to 50 cases. Recent runs show per-case pass, fail, or error results, token counts, and the mock output. Missing variables appear as case errors. Each saved run keeps the case inputs and expected results it used, so editing or deleting the dataset does not alter the run. Compare saved runs for the same prompt and dataset to inspect per-case verdicts and outputs. The comparison marks cases whose input or check changed. The mock exercises the workflow without measuring live model quality.
 
 ### Run with an enabled model
 

@@ -4,17 +4,17 @@ import { useQuery } from '@tanstack/react-query';
 import IconLogout from '@tabler/icons-react/icons/IconLogout';
 import IconKey from '@tabler/icons-react/icons/IconKey';
 import IconUser from '@tabler/icons-react/icons/IconUser';
-import { errorMessage, SessionExpired } from '../session.js';
+import { errorMessage, SessionExpired } from '../hooks/useApi.js';
 
 import { AppearanceOptions } from './Appearance.jsx';
 import { OrganizationOptions } from './OrganizationSwitcher.jsx';
 import styles from './Workspace.module.css';
 
-export default function AccountProfile({ userId, request, onSignOut, switcher, platformAdmin, openKeys, logout, signingOut }) {
+export default function AccountProfile({ userId, loadProfile, onSignOut, switcher, platformAdmin, openKeys, logout, signingOut }) {
   const [opened, setOpened] = useState(false);
   const { data, error, isPending, isFetching, refetch } = useQuery({
     queryKey: ['account-profile', userId],
-    queryFn: ({ signal }) => request({ url: '/auth/me', signal }),
+    queryFn: ({ signal }) => loadProfile(signal),
     enabled: opened,
     retry: false,
   });

@@ -1,4 +1,4 @@
-import DataTable from '../workspace/DataTable.jsx';
+import DataTable from '../components/DataTable.jsx';
 import { MOCK_MODEL } from '../gateway/chat.js';
 import { templateVariables } from '../prompts/template.js';
 import { useEffect, useState } from 'react';
@@ -6,9 +6,9 @@ import {
   Alert, Drawer, Badge, Button, Group, Loader, Paper, PasswordInput, SegmentedControl, Select, SimpleGrid, Stack, Text, Title,
 } from '@mantine/core';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { errorMessage, SessionExpired } from '../session.js';
+import { errorMessage, SessionExpired } from '../hooks/useApi.js';
 import { CHECK_LABELS } from './CaseForm.jsx';
-import panels from '../workspace/ToolPanels.module.css';
+import panels from '../components/ToolPanels.module.css';
 import styles from './Evaluations.module.css';
 
 const STATUS_LABELS = { passed: 'Passed', failed: 'Failed', error: 'Error' };
@@ -32,6 +32,56 @@ function ResultText({ children }) {
   return (
     <pre className={panels.code}>{children}</pre>
   );
+}
+
+function sameCaseInput(left, right) {
+  const valuesEqual = Object.keys(left.variables).length === Object.keys(right.variables).length
+    && Object.entries(left.variables).every(([key, value]) => Object.hasOwn(right.variables, key) && right.variables[key] === value);
+  return valuesEqual && left.check_type === right.check_type && left.expected === right.expected
+    && JSON.stringify(left.rubric ?? null) === JSON.stringify(right.rubric ?? null);
+}
+
+function CaseComparison({ current, baseline }) {
+  const [selected, setSelected] = useState(null);
+  const currentCases = new Map(current.results.map((item) => [item.id, item]));
+  const baselineCases = new Map(baseline.results.map((item) => [item.id, item]));
+  const rows = [...new Set([...currentCases.keys(), ...baselineCases.keys()])].map((id) => {
+    const candidate = currentCases.get(id);
+    const reference = baselineCases.get(id);
+    return { id, candidate, reference, name: (candidate ?? reference).name };
+  });
+
+  function verdict(item) {
+    return item ? <Badge variant="light" color={STATUS_COLORS[item.status]}>{STATUS_LABELS[item.status]}</Badge>
+      : <Text size="xs" c="dimmed">Absent</Text>;
+  }
+
+  return <>
+    <DataTable label="Case comparison" rows={rows} columns={[
+      { title: 'Case', render: (row) => <Button variant="subtle" size="xs" onClick={() => setSelected(row)}>{row.name}</Button> },
+      { title: 'Baseline', render: (row) => verdict(row.reference) },
+      { title: 'Selected run', render: (row) => verdict(row.candidate) },
+      { title: 'Case inputs', render: (row) => {
+        if (!row.reference || !row.candidate) return 'Only in one run';
+        return sameCaseInput(row.reference, row.candidate) ? 'Same' : 'Changed';
+      } },
+    ]} />
+    <Drawer opened={Boolean(selected)} onClose={() => setSelected(null)}
+      title={selected ? `Compare ${selected.name}` : 'Compare case'} size="xl" position="right">
+      {selected && <SimpleGrid cols={{ base: 1, md: 2 }}>
+        {[
+          { label: 'Baseline', run: baseline, item: selected.reference },
+          { label: 'Selected run', run: current, item: selected.candidate },
+        ].map(({ label, run, item }) => <Stack key={label} gap="sm">
+          <Title order={3}>{label}</Title>
+          <Text size="sm" c="dimmed">Version {run.prompt_version} · {run.model === MOCK_MODEL ? 'Offline mock' : run.model}</Text>
+          {verdict(item)}
+          {item?.error && <Text size="sm" c="red">{RESULT_ERRORS[item.error] ?? item.error}</Text>}
+          <div className={panels.inset}><ResultText>{item?.output ?? 'No output recorded.'}</ResultText></div>
+        </Stack>)}
+      </SimpleGrid>}
+    </Drawer>
+  </>;
 }
 
 function RunResults({ run }) {
@@ -218,6 +268,7 @@ function RunForm({ path, request, userId, onSignOut, onCreated, initialPrompt })
     try {
       const run = await request({
         url: `${path}/evaluation-runs`, method: 'post',
+        timeout: { response: 60_000, deadline: 65_000 },
         data: {
           dataset_id: selectedDataset, prompt_id: selectedPrompt, prompt_version: Number(selectedVersion),
           ...(live ? { model: liveModel, gateway_key: gatewayKey.trim() } : {}),
@@ -320,19 +371,25 @@ export default function EvaluationRuns({ path, request, userId, onSignOut, canEd
     queryFn: ({ signal }) => request({ url: detailPath, signal }),
   });
 
-  useEffect(() => {
-    if (history.error instanceof SessionExpired || result.error instanceof SessionExpired) onSignOut();
-  }, [history.error, result.error, onSignOut]);
-
   const comparable = (history.data ?? []).filter((item) => item.id !== id && result.data
     && item.dataset_id === result.data.dataset_id && item.prompt_id === result.data.prompt_id
     && item.dataset_id && item.prompt_id);
   const baseline = comparable.find((item) => item.id === comparisonId);
+  const baselinePath = `${runsPath}/${baseline?.id}`;
+  const baselineDetail = useQuery({
+    queryKey: ['evaluation-run', userId, baselinePath], enabled: Boolean(baseline), staleTime: Infinity,
+    queryFn: ({ signal }) => request({ url: baselinePath, signal }),
+  });
+
+  useEffect(() => {
+    if ([history.error, result.error, baselineDetail.error].some((failure) => failure instanceof SessionExpired)) onSignOut();
+  }, [history.error, result.error, baselineDetail.error, onSignOut]);
 
   function onCreated(run) {
     queryClient.setQueryData(['evaluation-run', userId, `${runsPath}/${run.id}`], run);
     queryClient.setQueryData(listKey, (current) => [run, ...(current ?? [])].slice(0, 25));
     setSelected(run.id);
+    setComparisonId(null);
     void queryClient.invalidateQueries({ queryKey: listKey });
   }
 
@@ -365,6 +422,12 @@ export default function EvaluationRuns({ path, request, userId, onSignOut, canEd
               { title: 'Failed', render: (item) => item.failed },
               { title: 'Errors', render: (item) => item.errors },
             ]} />
+            {baselineDetail.isPending && <Loader size="sm" aria-label="Loading baseline cases" />}
+            {baselineDetail.error && !(baselineDetail.error instanceof SessionExpired) && (
+              <Alert color="red" role="alert">{errorMessage(baselineDetail.error, 'Could not load baseline cases.')}</Alert>
+            )}
+            {baselineDetail.data && <CaseComparison key={`${id}:${baseline.id}`}
+              current={result.data} baseline={baselineDetail.data} />}
           </Stack>}
           {result.data && <RunResults key={id} run={result.data} />}
         </Stack>
