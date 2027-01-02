@@ -36,6 +36,18 @@ bun run lint
 bun run build
 ```
 
+### Audit the frontend with Lighthouse
+
+Keep the backend running and use the built frontend for performance audits:
+
+```bash
+cd frontend
+bun run build
+bun run preview
+```
+
+Use the preview URL printed by Vite, sign in, and open the screen you want to audit. Compare runs with the same page, device profile, and throttling. The development server includes source and tooling that are absent from the production build.
+
 ## Backend structure
 
 | Package | Responsibility |
@@ -95,6 +107,8 @@ An organization owner or admin can enter an OpenAI, Anthropic, Gemini, or Groq A
 
 Owners and admins can also list configurations with `GET /api/v1/organizations/{organization_id}/providers` and save them with `PUT /api/v1/organizations/{organization_id}/providers/{provider}`. Submit the upstream `model`, the `enabled` flag, and an `api_key` when creating or rotating a credential.
 
+For OpenAI, Gemini, and Groq, select individual models in **Providers → Configure**. The drawer shows backend text prices in USD per million tokens or **Price not configured**. Select **Enable provider requests** to make those choices available to that organization's project keys. The API accepts `selected_models`, a list of upstream model IDs from the provider's catalog and the configured custom model. An empty list enables no models. Existing configurations keep their previous selections until edited. The backend adds any missing default price records for selected catalog models and preserves rates already saved under **Billing → Model pricing**. Anthropic continues to use its configured model.
+
 ## Project routing and rate limits
 
 Organization owners and admins can choose a primary model and an optional fallback under **Project routing**. In the playground, reload the model list and select `nexus-auto`. API clients can send `"model": "nexus-auto"` to the chat endpoint. The gateway tries the fallback once on network errors, timeouts, upstream rate limits, provider quota or billing errors, or upstream server errors before the first response event. Successful routed responses use the `nexus-auto` alias.
@@ -134,3 +148,36 @@ uv run python -m app.cli.bootstrap_platform_admin --email your-admin-login@examp
 Choose a new email and enter the password at the private prompt. The command will refuse to replace an existing administrator or elevate an existing login. For local setup with a generated password, pass `--credentials-file /path/to/new-private-file.json`. The file contains the login email, UUID, and password, and is created with owner-only permissions.
 
 Sign in as that account to open **Organization setup**. Create a pending organization and generate its first owner invitation. Reissuing a code invalidates the previous one. When the recipient accepts, they become the first owner and setup closes. Existing organization owners keep their roles. Legacy platform memberships are removed by migration `0012`.
+
+## Project prompts
+
+Select a project and open **Prompts**. Owners, admins, and developers can create and edit drafts. Viewers can read templates and published versions. Use placeholders such as `{{customer_name}}` and enter sample values in **Template preview**. Preview renders in the browser without calling a provider.
+
+Save a draft before publishing. Each changed publication creates a new version and preserves the earlier versions. Use **Compare with** to view two versions side by side. To reuse an older template, choose **Copy into draft**, then save and publish it as needed.
+
+## Evaluation datasets
+
+Open **Evaluations** in a project and create a dataset, then add test cases. Use variable names from your prompt template, such as `customer_name` for `{{customer_name}}`, and enter a sample value for each. Choose **Exact match** for an entire response, **Contains text** for a required passage, or **Valid JSON** for a response that must parse as JSON. Text checks preserve the exact case and whitespace you enter.
+
+Owners, admins, and developers can manage datasets and cases. Viewers can read them. Use the Datasets tab to store cases and their expected responses.
+
+
+### Run with the offline mock
+
+Publish a template under **Prompts**. Then open **Evaluations → Runs**, select a dataset and the published version, and click **Run with mock**. For example, publish `Hello {{customer_name}}!` and run a case with `customer_name = Taylor`. The mock returns `Mock response: Hello Taylor!`, which passes a **Contains text** check for `Hello Taylor`.
+
+Runs accept up to 50 cases. Recent runs show per-case pass, fail, or error results, token counts, and the mock output. Missing variables appear as case errors. Each saved run keeps the case inputs and expected results it used, so editing or deleting the dataset does not alter the run. The mock exercises the workflow without measuring live model quality.
+
+### Run with an enabled model
+
+Under **Evaluations → Runs**, choose **Live model**. Enter a gateway key for the selected project, click **Load live models**, and select a model before running. Live runs follow project gateway rate limits and organization budgets. They skip the response cache so each run measures a fresh model response. A run can evaluate up to 10 cases within 45 seconds, with up to 1,024 output tokens per case. Model calls can incur charges.
+
+For a worked example, use [the support ticket triage example](examples/evaluation-support-triage.json). Publish the prompt and enter the cases under **Datasets**. Use the same published version and unchanged dataset for each model. The exact-match cases include formatting in the score, and the valid-JSON case checks syntax only.
+
+### Grade open-ended answers with a rubric
+
+Choose **Rubric** when creating a case. Add one criterion per behavior to check, set the passing score, and mark any essential criteria as required. Each criterion is worth one point. A case passes only when it reaches the passing score and meets every required criterion.
+
+Run the dataset with **Live model** and select a **Judge model**. The judge scores each criterion and returns a short reason. A malformed judgment is reported as an error. Keep the dataset, prompt version, and judge fixed when comparing candidate models. Judges can disagree and each judgment uses an additional provider call under the project's rate limit and organization budget.
+
+Use the [beginner AI explanation example](examples/evaluation-ai-rubric.json) for a case that accepts equivalent wording and requires a correct definition.

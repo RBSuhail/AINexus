@@ -1,0 +1,40 @@
+{
+  "prompt": {
+    "name": "Beginner explanations",
+    "draft": "Answer the following question for a beginner in one short paragraph. Use plain language and include one concrete example. Question: {{question}}"
+  },
+  "dataset": {
+    "name": "AI fundamentals",
+    "cases": [
+      {
+        "name": "What is AI?",
+        "variables": {
+          "question": "What is artificial intelligence?"
+        },
+        "check_type": "rubric",
+        "expected": null,
+        "rubric": {
+          "passing_score": 3,
+          "criteria": [
+            {
+              "description": "Defines AI as computer systems performing tasks associated with human intelligence, allowing equivalent wording.",
+              "required": true
+            },
+            {
+              "description": "Gives a concrete, relevant example such as speech recognition or a recommendation system.",
+              "required": false
+            },
+            {
+              "description": "Does not claim that AI systems are necessarily conscious or think exactly like humans.",
+              "required": false
+            },
+            {
+              "description": "Uses plain language a beginner can understand, explaining any technical terms used.",
+              "required": false
+            }
+          ]
+        }
+      }
+    ]
+  }
+}
