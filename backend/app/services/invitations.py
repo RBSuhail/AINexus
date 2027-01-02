@@ -4,6 +4,7 @@ from uuid import UUID
 from app.core.errors import Conflict, Forbidden, NotFound
 from app.core.roles import INVITERS, InvitationRole, Role
 from app.database.transaction import Transaction
+from app.models.invitation import Invitation
 from app.models.organization import Organization
 from app.repositories.invitations import InvitationRepository
 from app.services.organizations import OrganizationService
@@ -21,6 +22,12 @@ class InvitationService:
         self._invitations = invitations
         self._organizations = organizations
         self._transaction = transaction
+
+    async def list_pending(self, organization_id: UUID, user_id: UUID) -> list[Invitation]:
+        await self._organizations.require_membership(
+            organization_id, user_id, allowed_roles=INVITERS
+        )
+        return await self._invitations.list_pending(organization_id, user_id, utcnow())
 
     async def create_invitation(
         self,

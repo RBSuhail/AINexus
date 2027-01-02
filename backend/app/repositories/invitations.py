@@ -17,6 +17,31 @@ class InvitationRepository:
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
 
+    async def list_pending(
+        self, organization_id: UUID, user_id: UUID, now: datetime
+    ) -> list[Invitation]:
+        permitted = (
+            select(col(Membership.id))
+            .where(
+                col(Membership.organization_id) == organization_id,
+                col(Membership.user_id) == user_id,
+                col(Membership.role).in_(INVITERS),
+            )
+            .exists()
+        )
+        statement = (
+            select(Invitation)
+            .where(
+                col(Invitation.organization_id) == organization_id,
+                col(Invitation.role) != Role.OWNER,
+                col(Invitation.accepted_at).is_(None),
+                col(Invitation.expires_at) > now,
+                permitted,
+            )
+            .order_by(col(Invitation.expires_at).desc(), col(Invitation.digest))
+        )
+        return list((await self._session.scalars(statement)).all())
+
     async def add_invitation(
         self,
         organization_id: UUID,

@@ -4,10 +4,27 @@ from fastapi import APIRouter, Response
 
 from app.dependencies.providers import Invitations
 from app.http.auth import CurrentUser
-from app.schemas.invitation import InvitationAcceptance, InvitationInput, InvitationOut
+from app.schemas.invitation import (
+    InvitationAcceptance,
+    InvitationInput,
+    InvitationOut,
+    PendingInvitation,
+)
 from app.schemas.organization import OrganizationOut
 
 router = APIRouter()
+
+
+@router.get("/organizations/{organization_id}/invitations")
+async def list_pending_invitations(
+    organization_id: UUID,
+    invitations: Invitations,
+    user: CurrentUser,
+    response: Response,
+) -> list[PendingInvitation]:
+    response.headers["Cache-Control"] = "no-store"
+    records = await invitations.list_pending(organization_id, user.id)
+    return [PendingInvitation.model_validate(record) for record in records]
 
 
 @router.post(

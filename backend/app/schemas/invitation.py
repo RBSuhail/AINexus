@@ -21,3 +21,9 @@ class InvitationAcceptance(SQLModel):
     code: Annotated[str, StringConstraints(strip_whitespace=True, min_length=43, max_length=43)] = (
         Field(repr=False)
     )
+
+
+class PendingInvitation(SQLModel):
+    email: str
+    role: InvitationRole
+    expires_at: datetime
