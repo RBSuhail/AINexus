@@ -1,15 +1,115 @@
-:root {
-  --nexus-canvas: #f3f6fb;
-  --nexus-ink: #132038;
-  --nexus-accent: #265ed7;
-  --nexus-border: #dbe3ef;
+:root[data-mantine-color-scheme] {
+  --mantine-color-body: var(--nexus-surface);
+  --mantine-color-text: var(--nexus-ink);
+  --mantine-color-nexus-light-color: var(--nexus-accent);
+  --mantine-color-teal-light-color: var(--nexus-success);
+  --mantine-color-orange-light-color: var(--nexus-warning);
+  --mantine-color-red-light-color: var(--nexus-danger);
+  --mantine-color-error: var(--nexus-danger);
 }
 
 body {
   background: var(--nexus-canvas);
+  font-optical-sizing: auto;
 }
 
-:root[data-mantine-color-scheme='light'] {
-  --mantine-color-dimmed: #52627b;
-  --mantine-color-text: var(--nexus-ink);
+.nexus-skip-link {
+  position: fixed;
+  z-index: 1000;
+  top: 8px;
+  left: 8px;
+  transform: translateY(-150%);
+  border-radius: 8px;
+  padding: 8px 14px;
+  background: var(--nexus-ink);
+  color: var(--nexus-surface);
+}
+
+.nexus-skip-link:focus {
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+.mantine-Paper-root[data-with-border] {
+  min-width: 0;
+  border-color: var(--nexus-border);
+  border-radius: var(--mantine-radius-md);
+  box-shadow: var(--nexus-shadow);
+}
+
+.mantine-Paper-root .mantine-Paper-root[data-with-border] {
+  background: var(--nexus-inset);
+  box-shadow: none;
+  border-radius: var(--mantine-radius-sm);
+}
+
+.mantine-Title-root,
+.mantine-Modal-title {
+  letter-spacing: -0.025em;
+  overflow-wrap: anywhere;
+}
+
+.mantine-Modal-title {
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.mantine-InputWrapper-label {
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+
+.mantine-Input-wrapper,
+.mantine-InputWrapper-root,
+.mantine-Accordion-label,
+.mantine-Group-root > * {
+  min-width: 0;
+}
+
+.mantine-Select-input {
+  text-overflow: ellipsis;
+}
+
+.mantine-Combobox-option,
+.mantine-Text-root,
+.mantine-Alert-message {
+  overflow-wrap: anywhere;
+}
+
+.mantine-Input-input:focus-within {
+  box-shadow: 0 0 0 3px #3b82f628;
+  border-color: var(--nexus-accent);
+}
+
+.mantine-Button-root:focus-visible,
+.mantine-NavLink-root:focus-visible,
+.mantine-ActionIcon-root:focus-visible {
+  outline: 3px solid #699bff;
+  outline-offset: 2px;
+}
+
+.nexus-list-row {
+  padding-block: 12px;
+  border-bottom: 1px solid var(--nexus-border);
+}
+
+.nexus-list-row + .nexus-list-row {
+  margin-top: calc(-1 * var(--mantine-spacing-md));
+}
+
+@media (max-width: 47.99em) {
+  .mantine-Input-input,
+  .mantine-PasswordInput-innerInput {
+    font-size: 1rem;
+  }
+
+  .mantine-Input-input,
+  .mantine-Button-root:not([data-size^='compact']) {
+    min-height: 44px;
+  }
 }

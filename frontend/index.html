@@ -1,2 +1,24 @@
 <!doctype html>
-<html lang="en"><head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" /><title>AI Nexus</title></head><body><div id="root"></div><script type="module" src="/src/main.jsx"></script></body></html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="AI Nexus is a private workspace for connecting model providers, testing prompts, and reviewing gateway usage." />
+    <link rel="icon" href="/favicon.png" type="image/png" />
+    <title>AI Nexus</title>
+    <script>
+      // Match Mantine before the first paint, including when storage is blocked.
+      let scheme;
+      try { scheme = localStorage.getItem('mantine-color-scheme-value'); } catch {}
+      if (scheme !== 'light' && scheme !== 'dark') {
+        scheme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      }
+      document.documentElement.dataset.mantineColorScheme = scheme;
+      document.documentElement.style.backgroundColor = scheme === 'dark' ? '#0b1322' : '#f8fafc';
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>
