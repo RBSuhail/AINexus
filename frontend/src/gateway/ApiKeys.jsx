@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Alert, Badge, Button, CopyButton, Group, Loader, Paper, Stack, Text, TextInput, Title } from '@mantine/core';
+import { Alert, Badge, Button, Checkbox, CopyButton, Group, Loader, Paper, Stack, Text, TextInput, Title } from '@mantine/core';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { ConfirmDialog, StatusBadge } from '../workspace/Feedback.jsx';
+import DataTable from '../workspace/DataTable.jsx';
 import { errorMessage, SessionExpired } from '../session.js';
 
 export default function ApiKeys({ userId, path, request, onSignOut }) {
@@ -11,6 +13,12 @@ export default function ApiKeys({ userId, path, request, onSignOut }) {
     queryFn: ({ signal }) => request({ url: path, signal }),
     retry: false,
   });
+  const [target, setTarget] = useState(null);
+  const [search, setSearch] = useState('');
+  const [activeOnly, setActiveOnly] = useState(false);
+  const query = search.trim().toLowerCase();
+  const visibleKeys = keys?.filter((key) => (!activeOnly || !key.revoked_at)
+    && [key.name, key.prefix].some((value) => value.toLowerCase().includes(query)));
   const [issued, setIssued] = useState(null);
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState('');
@@ -41,6 +49,7 @@ export default function ApiKeys({ userId, path, request, onSignOut }) {
     if (!name) return;
     setIssued(null);
     void update({ url: path, method: 'post', data: { name } }, (result) => {
+      setSearch('');
       setIssued({ id: result.id, secret: result.secret });
       form.reset();
     });
@@ -48,6 +57,7 @@ export default function ApiKeys({ userId, path, request, onSignOut }) {
 
   function revoke(id) {
     void update({ url: `${path}/${id}`, method: 'delete' }, () => {
+      setTarget(null);
       setIssued((current) => current?.id === id ? null : current);
     });
   }
@@ -55,7 +65,10 @@ export default function ApiKeys({ userId, path, request, onSignOut }) {
   return (
     <Paper withBorder p="lg">
       <Stack>
-        <Title order={3}>Project API keys</Title>
+        <Group gap="sm">
+          <Title order={2}>Project API keys</Title>
+          {keys && <Badge color="teal" variant="light">{keys.filter((key) => !key.revoked_at).length} active</Badge>}
+        </Group>
         {isPending && <Loader aria-label="Loading project API keys" />}
         {error && !(error instanceof SessionExpired) && (
           <Alert color="red" role="alert">
@@ -65,26 +78,39 @@ export default function ApiKeys({ userId, path, request, onSignOut }) {
             </Group>
           </Alert>
         )}
-        {keys?.length === 0 && <Text c="dimmed">No API keys yet.</Text>}
-        {keys?.map((key) => (
-          <Group key={key.id} justify="space-between" align="start">
-            <div>
-              <Text fw={600} style={{ overflowWrap: 'anywhere' }}>{key.name}</Text>
-              <Text c="dimmed" size="sm">{key.prefix}…</Text>
-            </div>
-            {key.revoked_at ? <Badge color="gray">Revoked</Badge> : (
-              <Button type="button" color="red" variant="subtle" size="xs" disabled={pending}
-                aria-label={`Revoke ${key.name}`} onClick={() => revoke(key.id)}>Revoke</Button>
-            )}
+        {keys?.length === 0 && <Text c="dimmed">Create your first key to use this project in the playground or an API client.</Text>}
+        {keys?.length > 0 && (
+          <Group gap="sm">
+            <TextInput type="search" aria-label="Search API keys" placeholder="Search by name or prefix"
+              style={{ flex: '1 1 15rem' }} value={search} onChange={(event) => setSearch(event.currentTarget.value)} />
+            <Checkbox label="Active only" checked={activeOnly} onChange={(event) => setActiveOnly(event.currentTarget.checked)} />
           </Group>
-        ))}
+        )}
+        {keys?.length > 0 && <DataTable key={JSON.stringify([search, activeOnly])} label="Project API keys" rows={visibleKeys}
+          empty="No keys match the current filters." columns={[
+            { title: 'Name', render: (key) => key.name },
+            { title: 'Prefix', render: (key) => <code>{key.prefix}…</code> },
+            { title: 'Created', render: (key) => key.created_at ? new Date(key.created_at).toLocaleDateString() : '—' },
+            { title: 'Status', render: (key) => <StatusBadge color={key.revoked_at ? 'gray' : 'teal'} label={key.revoked_at ? 'Revoked' : 'Active'} /> },
+            { title: 'Actions', render: (key) => !key.revoked_at && (
+              <Button type="button" color="red" variant="subtle" size="xs" disabled={pending}
+                aria-label={`Revoke ${key.name}`} onClick={() => { setFailure(''); setTarget(key); }}>Revoke</Button>
+            ) },
+          ]} />}
         <form onSubmit={create}>
           <Stack>
-            <TextInput name="name" label="API key name" required maxLength={120} />
-            <Button type="submit" loading={pending}>Create API key</Button>
+            <Title order={3}>Issue a new key</Title>
+            <TextInput name="name" label="API key name" placeholder="e.g. Support playground" required maxLength={120} />
+            <Button type="submit" loading={pending && !target} disabled={Boolean(target)}>Create API key</Button>
           </Stack>
         </form>
-        {failure && <Alert color="red" role="alert">{failure}</Alert>}
+        {!target && failure && <Alert color="red" role="alert">{failure}</Alert>}
+        <ConfirmDialog opened={Boolean(target)} title="Revoke API key?" confirmLabel="Revoke key"
+          pending={pending} error={failure} onClose={() => { setTarget(null); setFailure(''); }}
+          onConfirm={() => { if (target) revoke(target.id); }}>
+          <Text>Clients using <strong>{target?.name}</strong> ({target?.prefix}…) will lose access immediately.
+            This action cannot be undone.</Text>
+        </ConfirmDialog>
         {issued && (
           <Stack gap="xs">
             <TextInput label="New API key" value={issued.secret} readOnly
