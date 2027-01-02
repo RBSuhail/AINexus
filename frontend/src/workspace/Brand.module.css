@@ -1,0 +1,27 @@
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--nexus-ink);
+  font-size: 1.13rem;
+  font-weight: 750;
+  letter-spacing: -0.035em;
+  white-space: nowrap;
+}
+
+.brandMark {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 9px;
+  background: var(--mantine-color-nexus-7);
+  color: white;
+}
+
+@media (max-width: 22em) {
+  .brand[data-compact] .brandMark {
+    display: none;
+  }
+}

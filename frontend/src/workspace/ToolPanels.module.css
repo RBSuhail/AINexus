@@ -1,0 +1,100 @@
+.panel {
+  min-width: 0;
+  border-color: var(--nexus-border);
+}
+
+.inset {
+  min-width: 0;
+  padding: var(--mantine-spacing-md);
+  border: 1px solid var(--nexus-border);
+  border-radius: var(--mantine-radius-md);
+  background: var(--nexus-inset);
+}
+
+.code {
+  margin: 0;
+  color: var(--nexus-ink);
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.65;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.toolbarPicker {
+  flex: 1 1 16rem;
+  min-width: 0;
+  max-width: 32rem;
+}
+
+.toolbarPicker :global(.mantine-Select-input) {
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 30em) {
+  .toolbar > button {
+    width: 100%;
+  }
+
+  .inset {
+    padding: var(--mantine-spacing-sm);
+  }
+}
+
+.editorShell {
+  position: relative;
+  margin-top: 0.25rem;
+}
+.editor, .editorBackdrop {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0.75rem;
+  margin: 0;
+  border: 1px solid var(--nexus-border);
+  border-radius: var(--mantine-radius-sm);
+  font: 0.875rem/1.6 var(--mantine-font-family-monospace);
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  scrollbar-gutter: stable;
+  tab-size: 2;
+}
+.editorBackdrop {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  color: var(--nexus-ink);
+  background: var(--nexus-inset);
+  pointer-events: none;
+}
+.editor {
+  position: relative;
+  display: block;
+  resize: vertical;
+  overflow-y: auto;
+  color: transparent;
+  caret-color: var(--nexus-ink);
+  background: transparent;
+}
+.editor:focus-visible {
+  outline: 2px solid var(--nexus-accent);
+  outline-offset: 1px;
+}
+.editor::selection {
+  background: color-mix(in srgb, var(--nexus-accent) 25%, transparent);
+}
+@media (forced-colors: active) {
+  .editorBackdrop { visibility: hidden; }
+  .editor { color: CanvasText; background: Canvas; }
+}
+.variable { background: var(--nexus-tint); color: var(--nexus-accent); }
+.stickyActions { position: sticky; bottom: 0; z-index: 1; background: var(--nexus-surface); padding-block: var(--mantine-spacing-xs); }
+.diffLine { display: block; white-space: pre-wrap; }
+.diffLine[data-change='+'] { color: var(--nexus-success); }
+.diffLine[data-change='-'] { color: var(--nexus-danger); }

@@ -1,12 +1,25 @@
-import { ActionIcon, Badge, Loader, NavLink, Select, Text } from '@mantine/core';
-import {
-  IconActivity, IconCreditCard, IconFlask, IconFolder, IconKey,
-  IconDoorEnter, IconPlugConnected, IconPlus, IconRoute, IconUsers,
-} from '@tabler/icons-react';
+import { useEffect, useRef } from 'react';
+import IconSearch from '@tabler/icons-react/icons/IconSearch';
+import { ActionIcon, Loader, NavLink, Select } from '@mantine/core';
+import IconActivity from '@tabler/icons-react/icons/IconActivity';
+import IconCreditCard from '@tabler/icons-react/icons/IconCreditCard';
+import IconChecklist from '@tabler/icons-react/icons/IconChecklist';
+import IconFlask from '@tabler/icons-react/icons/IconFlask';
+import IconFolder from '@tabler/icons-react/icons/IconFolder';
+import IconKey from '@tabler/icons-react/icons/IconKey';
+import IconFileText from '@tabler/icons-react/icons/IconFileText';
+import IconPlugConnected from '@tabler/icons-react/icons/IconPlugConnected';
+import IconPlus from '@tabler/icons-react/icons/IconPlus';
+import IconRoute from '@tabler/icons-react/icons/IconRoute';
+import IconUsers from '@tabler/icons-react/icons/IconUsers';
+import OrganizationSwitcher from './OrganizationSwitcher.jsx';
 import styles from './Workspace.module.css';
 
 export const PROJECT_PAGES = [
+  { id: 'overview', label: 'Overview', icon: IconActivity, admin: true },
   { id: 'playground', label: 'Playground', icon: IconFlask },
+  { id: 'prompts', label: 'Prompts', icon: IconFileText },
+  { id: 'evaluations', label: 'Evaluations', icon: IconChecklist },
   { id: 'usage', label: 'Usage & traces', icon: IconActivity, admin: true },
   { id: 'keys', label: 'API keys', icon: IconKey, admin: true },
   { id: 'routing', label: 'Routing', icon: IconRoute, admin: true },
@@ -18,7 +31,38 @@ export const ORGANIZATION_PAGES = [
   { id: 'members', label: 'Members', icon: IconUsers, admin: true },
 ];
 
-export const JOIN_PAGE = { id: 'join', label: 'Join an organization', icon: IconDoorEnter };
+export const JOIN_PAGE = { id: 'join', label: 'Join an organization' };
+
+export function ToolSearch({ admin, hasProject, navigate }) {
+  const input = useRef(null);
+  const pages = [
+    ...(hasProject ? PROJECT_PAGES : []), ...ORGANIZATION_PAGES,
+  ].filter((item) => !item.admin || admin);
+
+  useEffect(() => {
+    function shortcut(event) {
+      if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'k') return;
+      if (document.querySelector('[role="dialog"]') || !input.current?.getClientRects().length) return;
+      event.preventDefault();
+      input.current.focus();
+    }
+    document.addEventListener('keydown', shortcut);
+    return () => document.removeEventListener('keydown', shortcut);
+  }, []);
+
+  return (
+    <Select ref={input} searchable className={styles.toolSearch}
+      aria-label="Find a tool" placeholder="Find a tool" aria-keyshortcuts="Control+k Meta+k"
+      leftSection={<IconSearch size={16} aria-hidden />} rightSection={<kbd className={styles.shortcut}>⌘ / Ctrl K</kbd>}
+      rightSectionWidth={84} rightSectionPointerEvents="none" nothingFoundMessage="No matching tools"
+      data={pages.map(({ id, label }) => ({ value: id, label }))} value={null}
+      onChange={(id) => { if (id) navigate(id); }}
+      renderOption={({ option }) => {
+        const Icon = pages.find((item) => item.id === option.value).icon;
+        return <><Icon size={17} aria-hidden />{option.label}</>;
+      }} />
+  );
+}
 
 function SectionLinks({ items, active, navigate }) {
   return items.map(({ id, label, icon: Icon }) => (
@@ -30,71 +74,49 @@ function SectionLinks({ items, active, navigate }) {
 }
 
 export default function Navigation({
-  organization, organizations, selectOrganization, projects, projectsLoading, activeProject,
+  switcher, projects, projectsLoading, activeProject,
   canCreateProject, createProject, selectProject, admin, page, navigate,
 }) {
   const organizationPages = ORGANIZATION_PAGES.filter((item) => !item.admin || admin);
-  const projectPages = PROJECT_PAGES.filter((item) => !item.admin || admin);
+  const projectPages = (activeProject ? PROJECT_PAGES : []).filter((item) => !item.admin || admin);
   return (
     <nav className={styles.navigation} aria-label="Workspace">
-      {organization && (
-        <div className={styles.sidebarContext}>
-          <div className={styles.contextLabel}>
-            <Text component="span" size="xs" fw={600}>Organization</Text>
-            <Badge size="xs" variant="outline" color="cyan.3" tt="none"
-              aria-label={`Organization role: ${organization.role}`}>
-              {organization.role.charAt(0).toUpperCase() + organization.role.slice(1)}
-            </Badge>
-          </div>
-          {organizations.length > 1 ? (
-            <Select aria-label="Active organization" placeholder="Choose an organization"
-              allowDeselect={false}
-              data={organizations.map(({ id, name }) => ({ value: id, label: name }))}
-              value={organization.id} onChange={selectOrganization}
-              classNames={{ input: styles.organizationSelect }} />
-          ) : <Text size="sm" fw={650} className={styles.organizationName}>{organization.name}</Text>}
-        </div>
-      )}
-
-      {organization && (
+      {switcher && <OrganizationSwitcher {...switcher} />}
+      {switcher?.organization && (
         <div className={styles.navSection}>
           <div className={styles.sectionHeading}>
-            <span>Projects</span>
+            <span>Workspace</span>
             {canCreateProject && (
               <ActionIcon aria-label="Create project" title="Create project" variant="subtle"
-                color="gray.3" size="sm" onClick={createProject}>
-                <IconPlus size={16} aria-hidden />
-              </ActionIcon>
+                size="md" onClick={createProject}><IconPlus size={16} aria-hidden /></ActionIcon>
             )}
           </div>
           {projectsLoading && <Loader size="xs" color="blue.3" aria-label="Loading projects" />}
           {projects?.length === 0 && <p className={styles.noProjects}>No projects yet</p>}
-          {projects?.map(({ id, name }) => (
-            <NavLink key={id} component="button" type="button" label={name}
+          {projects?.length > 1 ? (
+            <Select aria-label="Active project" searchable allowDeselect={false}
+              nothingFoundMessage="No matching projects" value={activeProject?.id} onChange={(id) => { if (id) selectProject(id); }}
+              data={projects.map(({ id, name }) => ({ value: id, label: name }))}
+              size="sm" />
+          ) : projects?.map(({ id, name }) => (
+            <NavLink key={id} component="button" type="button" label={name} title={name}
               active={id === activeProject?.id} aria-pressed={id === activeProject?.id}
               leftSection={<IconFolder size={17} stroke={1.65} aria-hidden />}
               className={styles.projectLink} onClick={() => selectProject(id)} />
           ))}
+          <SectionLinks items={projectPages.filter(({ id }) => ['overview', 'prompts'].includes(id))} active={page} navigate={navigate} />
         </div>
       )}
-
-      {activeProject && (
-        <div className={styles.navSection}>
-          <div className={styles.sectionHeading}>Project tools</div>
-          <SectionLinks items={projectPages} active={page} navigate={navigate} />
+      {[
+        ['AI Gateway', projectPages.filter(({ id }) => ['playground', 'keys', 'routing'].includes(id))],
+        ['Observability', projectPages.filter(({ id }) => ['usage', 'evaluations'].includes(id))],
+        ['Administration', organizationPages],
+      ].map(([label, items]) => items.length > 0 && (
+        <div key={label} className={styles.navSection}>
+          <div className={styles.sectionHeading}>{label}</div>
+          <SectionLinks items={items} active={page} navigate={navigate} />
         </div>
-      )}
-
-      {organizationPages.length > 0 && (
-        <div className={styles.navSection}>
-          <div className={styles.sectionHeading}>Organization settings</div>
-          <SectionLinks items={organizationPages} active={page} navigate={navigate} />
-        </div>
-      )}
-      <div className={styles.navSection}>
-        <div className={styles.sectionHeading}>Workspace access</div>
-        <SectionLinks items={[JOIN_PAGE]} active={page} navigate={navigate} />
-      </div>
+      ))}
     </nav>
   );
 }
