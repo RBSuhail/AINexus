@@ -70,8 +70,9 @@ class GeminiChatProvider:
                 if isinstance(metadata, dict):
                     prompt = metadata.get("promptTokenCount")
                     completion = metadata.get("candidatesTokenCount")
-                    if type(prompt) is int and type(completion) is int:
-                        usage = Usage(prompt, completion)
+                    thoughts = metadata.get("thoughtsTokenCount", 0)
+                    if type(prompt) is int and type(completion) is int and type(thoughts) is int:
+                        usage = Usage(prompt, completion + thoughts)
 
                 candidates = event.get("candidates")
                 if candidates is None:

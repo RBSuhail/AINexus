@@ -1,7 +1,8 @@
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import DateTime, Enum, LargeBinary
+from sqlalchemy import Boolean, Column, DateTime, Enum, LargeBinary, false
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlmodel import Field, SQLModel
 
 from app.core.provider_config import ProviderName
@@ -27,6 +28,10 @@ class ProviderConfig(SQLModel, table=True):
         ),
     )
     model: str = Field(max_length=100)
+    include_catalog_models: bool = Field(
+        default=False, sa_column=Column(Boolean, nullable=False, server_default=false())
+    )
+    selected_models: list[str] | None = Field(default=None, sa_type=JSONB(none_as_null=True))
     enabled: bool
     encrypted_key: bytes = Field(sa_type=LargeBinary, exclude=True, repr=False)
     updated_at: datetime = Field(default_factory=utcnow, sa_type=DateTime(timezone=True))

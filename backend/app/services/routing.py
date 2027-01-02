@@ -1,6 +1,7 @@
 from uuid import UUID
 
 from app.core.errors import Conflict, NotFound
+from app.core.model_catalog import configured_models
 from app.core.roles import KEY_MANAGERS
 from app.database.transaction import Transaction
 from app.models.project import Project
@@ -45,9 +46,12 @@ class RoutingService:
         await self.get(organization_id, project_id, user_id)
         allowed = {MOCK_MODEL}
         allowed.update(
-            f"{row.provider}/{row.model}"
+            f"{row.provider}/{model}"
             for row in await self._providers.list_configs(organization_id, user_id)
             if row.enabled
+            for model in configured_models(
+                row.provider, row.model, row.include_catalog_models, row.selected_models
+            )
         )
         if any(
             model is not None and model not in allowed for model in (primary_model, fallback_model)

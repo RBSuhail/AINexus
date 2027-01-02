@@ -5,6 +5,7 @@ from uuid import UUID, uuid4
 
 from app.core.accounting import month_start
 from app.core.errors import Conflict, NotFound
+from app.core.model_catalog import configured_models
 from app.core.roles import KEY_MANAGERS
 from app.database.transaction import Transaction
 from app.models.organization import Organization
@@ -75,7 +76,13 @@ class UsageService:
     ) -> ModelPriceOut:
         await self._organization(organization_id, user_id, lock=True)
         configs = await self._providers.list_configs(organization_id, user_id)
-        if price.model not in {f"{row.provider}/{row.model}" for row in configs}:
+        if price.model not in {
+            f"{row.provider}/{model}"
+            for row in configs
+            for model in configured_models(
+                row.provider, row.model, row.include_catalog_models, row.selected_models
+            )
+        }:
             raise Conflict("Choose a model configured for this organization")
         row = ModelPrice(
             id=uuid4(),

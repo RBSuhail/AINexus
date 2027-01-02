@@ -11,6 +11,7 @@ from app.providers.transport import ProviderTransport
 from app.repositories.api_keys import ApiKeyRepository
 from app.repositories.provider_configs import ProviderConfigRepository
 from app.repositories.routing import RoutingRepository
+from app.repositories.usage import UsageRepository
 from app.services.api_keys import ApiKeyService, GatewayAuthService
 from app.services.chat import ChatService
 from app.services.gateway_limits import GatewayRateLimiter
@@ -69,7 +70,9 @@ async def get_provider_config_service(
     cipher: Cipher,
     session: Session,
 ) -> ProviderConfigService:
-    return ProviderConfigService(providers, organizations, cipher, session)
+    return ProviderConfigService(
+        providers, organizations, cipher, session, UsageRepository(session)
+    )
 
 
 async def get_provider_transport(request: Request) -> ProviderTransport | None:

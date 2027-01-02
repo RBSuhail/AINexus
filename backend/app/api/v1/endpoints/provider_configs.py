@@ -2,6 +2,7 @@ from uuid import UUID
 
 from fastapi import APIRouter
 
+from app.core.model_catalog import CATALOG
 from app.core.provider_config import ProviderName
 from app.dependencies.gateway import ProviderConfigs
 from app.http.auth import CurrentUser
@@ -20,9 +21,13 @@ async def list_provider_configs(
     providers: ProviderConfigs,
     user: CurrentUser,
 ) -> ProviderConfigurations:
-    available, configurations = await providers.list_configs(organization_id, user.id)
+    available, configurations, options = await providers.list_configs(organization_id, user.id)
     return ProviderConfigurations(
         encryption_available=available,
+        model_options=options,
+        catalog_models={
+            provider: [item.name for item in models] for provider, models in CATALOG.items()
+        },
         providers=[
             ProviderConfigOut.model_validate(configuration) for configuration in configurations
         ],
@@ -44,5 +49,7 @@ async def save_provider_config(
         data.model,
         data.enabled,
         data.api_key,
+        data.include_catalog_models,
+        data.selected_models,
     )
     return ProviderConfigOut.model_validate(configuration)

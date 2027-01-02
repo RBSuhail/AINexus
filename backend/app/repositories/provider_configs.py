@@ -1,11 +1,13 @@
 from datetime import datetime
+from typing import Any
 from uuid import UUID
 
-from sqlalchemy import Select, literal, select, update
-from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy import Select, case, literal, select, update
+from sqlalchemy.dialects.postgresql import JSONB, insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import col
 
+from app.core.model_catalog import configured_models
 from app.core.provider_config import GatewayPrincipal, ProviderName
 from app.core.roles import PROVIDER_MANAGERS
 from app.models.api_key import ApiKey
@@ -47,8 +49,21 @@ class ProviderConfigRepository:
         enabled: bool,
         encrypted_key: bytes | None,
         now: datetime,
+        include_catalog_models: bool | None = None,
+        selected_models: list[str] | None = None,
     ) -> ProviderConfig | None:
         scope = self._manageable_scope(organization_id, user_id)
+        changes: dict[str, Any] = {"model": model, "enabled": enabled, "updated_at": now}
+        if include_catalog_models is not None:
+            changes["include_catalog_models"] = include_catalog_models
+        if selected_models is not None or include_catalog_models is not None:
+            changes["selected_models"] = selected_models
+        else:
+            # Legacy clients can replace their primary model without changing catalog selections.
+            old_selection = col(ProviderConfig.selected_models)
+            changes["selected_models"] = case(
+                (col(ProviderConfig.model) != model, None), else_=old_selection
+            )
         if encrypted_key is None:
             update_statement = (
                 update(ProviderConfig)
@@ -56,7 +71,7 @@ class ProviderConfigRepository:
                     col(ProviderConfig.organization_id).in_(scope),
                     col(ProviderConfig.provider) == provider,
                 )
-                .values(model=model, enabled=enabled, updated_at=now)
+                .values(**changes)
                 .returning(ProviderConfig)
             )
             return await self._session.scalar(update_statement)
@@ -67,20 +82,29 @@ class ProviderConfigRepository:
             literal(enabled),
             literal(encrypted_key),
             literal(now),
+            literal(bool(include_catalog_models)),
+            literal(selected_models, type_=JSONB(none_as_null=True)),
         )
         statement = (
             insert(ProviderConfig)
             .from_select(
-                ["organization_id", "provider", "model", "enabled", "encrypted_key", "updated_at"],
+                [
+                    "organization_id",
+                    "provider",
+                    "model",
+                    "enabled",
+                    "encrypted_key",
+                    "updated_at",
+                    "include_catalog_models",
+                    "selected_models",
+                ],
                 values,
             )
             .on_conflict_do_update(
                 index_elements=[col(ProviderConfig.organization_id), col(ProviderConfig.provider)],
                 set_={
-                    "model": model,
-                    "enabled": enabled,
+                    **changes,
                     "encrypted_key": encrypted_key,
-                    "updated_at": now,
                 },
             )
             .returning(ProviderConfig)
@@ -112,9 +136,11 @@ class ProviderConfigRepository:
         provider: ProviderName,
         model: str,
     ) -> ProviderConfig | None:
-        return await self._session.scalar(
-            self._enabled_for(principal).where(
-                col(ProviderConfig.provider) == provider,
-                col(ProviderConfig.model) == model,
-            )
+        row = await self._session.scalar(
+            self._enabled_for(principal).where(col(ProviderConfig.provider) == provider)
         )
+        if row is not None and model in configured_models(
+            row.provider, row.model, row.include_catalog_models, row.selected_models
+        ):
+            return row
+        return None

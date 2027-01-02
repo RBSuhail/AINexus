@@ -4,6 +4,7 @@ from pydantic import SecretStr
 
 from app.core.chat import ChatProvider, ResolvedModel
 from app.core.errors import NotFound, Unavailable
+from app.core.model_catalog import configured_models
 from app.core.provider_config import GatewayPrincipal, ProviderName
 from app.database.transaction import Transaction
 from app.providers.anthropic import AnthropicChatProvider
@@ -39,8 +40,11 @@ class LiveModelService:
         if not self._cipher.available or self._transport is None:
             return []
         return [
-            (f"{row.provider}/{row.model}", row.provider, int(row.updated_at.timestamp()))
+            (f"{row.provider}/{model}", row.provider, int(row.updated_at.timestamp()))
             for row in await self._providers.list_enabled(principal)
+            for model in configured_models(
+                row.provider, row.model, row.include_catalog_models, row.selected_models
+            )
         ]
 
     async def resolve(self, alias: str, principal: GatewayPrincipal) -> ResolvedModel:
