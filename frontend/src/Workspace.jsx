@@ -1,34 +1,43 @@
-import { useEffect, useState, useCallback } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import {
-  Alert, AppShell, Burger, Button, Group, Loader, Modal, Paper, Select, SimpleGrid,
+  Alert, AppShell, Burger, Button, CopyButton, Group, Loader, Modal, Paper, Select, SimpleGrid,
   Stack, Text, TextInput, Title,
 } from '@mantine/core';
+import { useQueryClient } from '@tanstack/react-query';
 import { notifications } from '@mantine/notifications';
-import { IconArrowRight, IconFolderPlus, IconLogout } from '@tabler/icons-react';
+import IconArrowRight from '@tabler/icons-react/icons/IconArrowRight';
+import IconFolderPlus from '@tabler/icons-react/icons/IconFolderPlus';
 import { errorMessage, SessionExpired, signOut, workspaceRequest } from './session.js';
-import ApiKeys from './gateway/ApiKeys.jsx';
-import BillingSettings from './gateway/BillingSettings.jsx';
-import ProjectUsage from './gateway/ProjectUsage.jsx';
 import Playground from './gateway/Playground.jsx';
-import RoutingSettings from './gateway/RoutingSettings.jsx';
-import ProviderSettings from './gateway/ProviderSettings.jsx';
-import Brand from './workspace/Brand.jsx';
-import MembersList from './workspace/MembersList.jsx';
+import JoinOrganization from './workspace/JoinOrganization.jsx';
+import WorkspaceHeader from './workspace/WorkspaceHeader.jsx';
+import { PageHeader } from './workspace/Feedback.jsx';
 import Navigation, {
-  JOIN_PAGE, ORGANIZATION_PAGES, PROJECT_PAGES,
+  JOIN_PAGE, ORGANIZATION_PAGES, PROJECT_PAGES, ToolSearch,
 } from './workspace/Navigation.jsx';
-import PlatformSetup from './workspace/PlatformSetup.jsx';
 import styles from './workspace/Workspace.module.css';
+
+const ApiKeys = lazy(() => import('./gateway/ApiKeys.jsx'));
+const BillingSettings = lazy(() => import('./gateway/BillingSettings.jsx'));
+const ProjectUsage = lazy(() => import('./gateway/ProjectUsage.jsx'));
+const PromptLibrary = lazy(() => import('./prompts/PromptLibrary.jsx'));
+const EvaluationWorkspace = lazy(() => import('./evaluations/EvaluationWorkspace.jsx'));
+const RoutingSettings = lazy(() => import('./gateway/RoutingSettings.jsx'));
+const ProviderSettings = lazy(() => import('./gateway/ProviderSettings.jsx'));
+const MembersList = lazy(() => import('./workspace/MembersList.jsx'));
+const PlatformSetup = lazy(() => import('./workspace/PlatformSetup.jsx'));
 
 const PAGES = [...PROJECT_PAGES, ...ORGANIZATION_PAGES, JOIN_PAGE];
 const PAGE_DETAILS = {
-  playground: 'Send a prompt to an enabled model and watch its response stream back.',
+  overview: 'Gateway activity for the selected project.',
+  playground: 'Test a model with a project key.',
+  prompts: 'Draft templates, preview variables, and publish versions for this project.',
+  evaluations: 'Manage test cases and run them against published prompts.',
   usage: 'Review request activity, token use, and estimated provider costs.',
   keys: 'Issue and revoke the keys clients use to access this project.',
   routing: 'Manage model fallback, request limits, and response caching.',
   providers: 'Connect the model providers available to this organization.',
   billing: 'Set model prices and a monthly budget shared across projects.',
-  join: 'Enter the invitation code shared by your team.',
   members: 'See who has access and invite teammates to this organization.',
 };
 
@@ -82,7 +91,14 @@ function InvitationForm({ organization, createInvitation }) {
         />
         {invite && (
           <Stack gap="xs" role="status">
-            <TextInput label="Invitation code to share" value={invite.code} readOnly />
+            <Group align="end" gap="xs">
+              <TextInput label="Invitation code to share" value={invite.code} readOnly flex={1} />
+              <CopyButton value={invite.code}>
+                {({ copied, copy }) => (
+                  <Button variant="light" onClick={copy}>{copied ? 'Copied' : 'Copy code'}</Button>
+                )}
+              </CopyButton>
+            </Group>
             <Text size="sm" c="dimmed">
               Role: {invite.role === 'owner' ? 'Owner' : invite.role} · Expires {new Date(invite.expires_at).toLocaleDateString()}
             </Text>
@@ -94,6 +110,7 @@ function InvitationForm({ organization, createInvitation }) {
 }
 
 function OrganizationWorkspace({ userId, request, onSignOut, logout, signingOut }) {
+  const queryClient = useQueryClient();
   const selectionKey = `nexus_organization_${userId}`;
   const [selectedId, setSelectedId] = useState(() => sessionStorage.getItem(selectionKey));
   const [selectedProjectId, setSelectedProjectId] = useState(null);
@@ -103,9 +120,12 @@ function OrganizationWorkspace({ userId, request, onSignOut, logout, signingOut 
   const [projectError, setProjectError] = useState(null);
   const [reload, setReload] = useState(0);
   const [reloadProjects, setReloadProjects] = useState(0);
+  const [handoff, setHandoff] = useState(null);
   const [page, setPage] = useState('playground');
   const [mobileOpen, setMobileOpen] = useState(false);
   const [projectModal, setProjectModal] = useState(false);
+  const main = useRef(null);
+  const menuButton = useRef(null);
   const organization = organizations?.find((item) => item.id === selectedId) ?? organizations?.[0];
   const organizationId = organization?.id;
   const projectPath = organizationId ? `/organizations/${organizationId}/projects` : null;
@@ -147,7 +167,7 @@ function OrganizationWorkspace({ userId, request, onSignOut, logout, signingOut 
     setProjects({ organizationId: null, items: null });
     setProjectError(null);
     setSelectedId(id);
-    setPage('playground');
+    navigate('playground');
   }
 
   function addOrganization(data) {
@@ -177,12 +197,16 @@ function OrganizationWorkspace({ userId, request, onSignOut, logout, signingOut 
   if (organization && ((pageOption?.admin && !isOrganizationAdministrator) || (isProjectPage && !activeProject))) {
     activePage = 'playground';
   }
-  const pageLabel = PAGES.find((item) => item.id === activePage).label;
+  const pageLabel = activePage === 'playground' && !activeProject
+    ? 'Projects' : PAGES.find((item) => item.id === activePage).label;
   const projectScope = activeProject ? `${projectPath}/${activeProject.id}` : null;
 
-  function navigate(nextPage) {
+  function navigate(nextPage, payload = null) {
+    setHandoff(payload && { ...payload, projectScope });
     setPage(nextPage);
     setMobileOpen(false);
+    main.current?.focus({ preventScroll: true });
+    main.current?.scrollIntoView?.({ block: 'start', behavior: 'instant' });
   }
 
   function createProject(name) {
@@ -200,19 +224,22 @@ function OrganizationWorkspace({ userId, request, onSignOut, logout, signingOut 
   function renderContent() {
     switch (activePage) {
       case 'join':
-        return (
-          <Paper withBorder p="lg" maw={560}>
-            <WorkspaceForm label="Invitation code" button="Accept invitation" maxLength={43}
-              onSubmit={(code) => mutate('/invitations/accept', { code }, addOrganization)} />
-          </Paper>
-        );
+        return <JoinOrganization request={request} onSignOut={onSignOut}
+          onCancel={organization ? () => navigate('playground') : undefined}
+          onJoined={(joined) => {
+            addOrganization(joined);
+            navigate('playground');
+            notifications.show({ title: 'Invitation accepted', message: `You joined ${joined.name}.` });
+          }} />;
       case 'members':
         return (
-          <SimpleGrid cols={{ base: 1, md: 2 }}>
+          <SimpleGrid cols={{ base: 1, lg: 2 }} style={{ alignItems: 'start' }}>
             <MembersList key={organization.id} userId={userId} organizationId={organization.id}
               request={request} onSignOut={onSignOut} />
             <InvitationForm key={`invite-${organization.id}`} organization={organization}
-              createInvitation={(data) => mutate(`/organizations/${organization.id}/invitations`, data)} />
+              createInvitation={(data) => mutate(`/organizations/${organization.id}/invitations`, data, () => {
+                void queryClient.invalidateQueries({ queryKey: ['pending-invitations', userId, organization.id] });
+              })} />
           </SimpleGrid>
         );
       case 'providers':
@@ -242,7 +269,9 @@ function OrganizationWorkspace({ userId, request, onSignOut, logout, signingOut 
               <Stack align="center" gap="sm">
                 <span className={styles.emptyIcon}><IconFolderPlus size={26} aria-hidden /></span>
                 <Title order={2}>No projects yet</Title>
-                <Text c="dimmed">A project holds your gateway keys, routing settings, and usage.</Text>
+                <Text c="dimmed">{canCreateProject
+                  ? 'Create a project to configure your gateway and track usage.'
+                  : 'Ask an organization admin to create a project.'}</Text>
                 {canCreateProject && (
                   <Button rightSection={<IconArrowRight size={16} aria-hidden />}
                     onClick={() => setProjectModal(true)}>Create project</Button>
@@ -251,40 +280,50 @@ function OrganizationWorkspace({ userId, request, onSignOut, logout, signingOut 
             </Paper>
           );
         }
-        if (activePage === 'usage') return <ProjectUsage key={activeProject.id} userId={userId}
-          path={`${projectScope}/usage`} request={request} onSignOut={onSignOut} />;
+        if (activePage === 'prompts') return <PromptLibrary key={activeProject.id} userId={userId}
+          openPlayground={(prompt) => navigate('playground', { prompt })}
+          openEvaluation={(promptId, version) => navigate('evaluations', { promptId, version })}
+          path={`${projectScope}/prompts`} request={request} onSignOut={onSignOut} canEdit={canCreateProject} />;
+        if (activePage === 'evaluations') return <EvaluationWorkspace key={activeProject.id} userId={userId}
+          initialPrompt={handoff?.projectScope === projectScope ? handoff : null}
+          path={projectScope} request={request} onSignOut={onSignOut} canEdit={canCreateProject} />;
+        if (activePage === 'overview' || activePage === 'usage') return <ProjectUsage key={activeProject.id} userId={userId}
+          path={`${projectScope}/usage`} overview={activePage === 'overview'} navigate={navigate} request={request} onSignOut={onSignOut} />;
         if (activePage === 'keys') return <ApiKeys key={activeProject.id} userId={userId}
           path={`${projectScope}/api-keys`} request={request} onSignOut={onSignOut} />;
         if (activePage === 'routing') return <RoutingSettings key={activeProject.id} userId={userId}
           organizationId={organizationId} path={`${projectScope}/routing`} request={request} onSignOut={onSignOut} />;
-        return <Playground key={activeProject.id} />;
+        return <Playground key={activeProject.id} initialPrompt={handoff?.projectScope === projectScope ? handoff.prompt : undefined}
+          openKeys={isOrganizationAdministrator ? () => navigate('keys') : undefined} />;
     }
   }
 
+  const switcher = organizations && { organization, organizations, selectOrganization, join: () => navigate('join') };
+
   return (
     <AppShell header={{ height: 64 }} navbar={{ width: 248, breakpoint: 'sm', collapsed: { mobile: !mobileOpen } }}
-      padding={0} classNames={{ header: styles.header, navbar: styles.sidebar, main: styles.main }}>
-      <AppShell.Header>
-        <div className={styles.headerContent}>
-          <Group gap="sm" wrap="nowrap" className={styles.headerContext}>
-            <Burger hiddenFrom="sm" size="sm" opened={mobileOpen}
-              onClick={() => setMobileOpen((value) => !value)} aria-label={mobileOpen ? 'Close menu' : 'Open menu'}
-              aria-expanded={mobileOpen} aria-controls="workspace-menu" />
-            <Brand />
-            <span className={styles.headerDivider} />
-            <Text size="sm" c="dimmed" truncate className={styles.headerWorkspace}>
-              {organization?.name ?? 'Workspace'}
-            </Text>
-          </Group>
-          <div className={styles.headerAccount}>
-            <Button variant="subtle" color="dark.3" leftSection={<IconLogout size={17} stroke={1.7} aria-hidden />}
-              loading={signingOut} onClick={logout}>Sign out</Button>
-          </div>
-        </div>
-      </AppShell.Header>
-      <AppShell.Navbar id="workspace-menu">
-        <Navigation organization={organization} organizations={organizations}
-          selectOrganization={selectOrganization} projects={visibleProjects}
+      padding={0} classNames={{ header: styles.header, navbar: styles.sidebar, main: styles.main }}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape' && mobileOpen) {
+          setMobileOpen(false);
+          menuButton.current?.focus();
+        }
+      }}>
+      <a className="nexus-skip-link" href="#workspace-content" onClick={() => setMobileOpen(false)}>
+        Skip to content
+      </a>
+      <WorkspaceHeader
+        breadcrumbs={[organization?.name ?? 'Workspace', isProjectPage && activeProject?.name, pageLabel]}
+        menuToggle={<Burger ref={menuButton} className={styles.menuButton} hiddenFrom="sm" size="sm" opened={mobileOpen}
+          onClick={() => setMobileOpen((value) => !value)} aria-label={mobileOpen ? 'Close menu' : 'Open menu'}
+          aria-expanded={mobileOpen} aria-controls="workspace-menu" />}
+        search={organization && <ToolSearch admin={isOrganizationAdministrator} hasProject={Boolean(activeProject)}
+          navigate={navigate} />}
+        account={{ userId, request, onSignOut, switcher, logout, signingOut,
+          openKeys: activeProject && isOrganizationAdministrator ? () => navigate('keys') : undefined }}
+      />
+      <AppShell.Navbar id="workspace-menu" data-menu-open={mobileOpen}>
+        <Navigation switcher={switcher} projects={visibleProjects}
           projectsLoading={Boolean(organization && visibleProjects === null && !projectFailed)}
           activeProject={activeProject} canCreateProject={canCreateProject && visibleProjects !== null}
           createProject={() => { setMobileOpen(false); setProjectModal(true); }}
@@ -295,7 +334,7 @@ function OrganizationWorkspace({ userId, request, onSignOut, logout, signingOut 
           admin={isOrganizationAdministrator}
           page={activePage} navigate={navigate} />
       </AppShell.Navbar>
-      <AppShell.Main>
+      <AppShell.Main id="workspace-content" ref={main} tabIndex={-1}>
         <div className={styles.canvas}>
           {organizationError ? (
             <Alert color="red" role="alert">
@@ -305,15 +344,12 @@ function OrganizationWorkspace({ userId, request, onSignOut, logout, signingOut 
               </Group>
             </Alert>
           ) : organizations === null ? <Loader aria-label="Loading organizations" /> : (
-            <Stack gap="xl">
-              <div className={styles.pageHeading}>
-                {activeProject && PROJECT_PAGES.some((item) => item.id === activePage) && (
-                  <Text size="sm" c="dimmed" className={styles.projectContext}>Project / {activeProject.name}</Text>
-                )}
-                <Title order={1}>{pageLabel}</Title>
-                <Text c="dimmed" size="sm">{PAGE_DETAILS[activePage]}</Text>
-              </div>
-              {renderContent()}
+            <Stack gap="lg">
+              <PageHeader title={pageLabel}
+                description={(activePage !== 'playground' || activeProject) ? PAGE_DETAILS[activePage] : undefined} />
+              <Suspense fallback={<Text size="sm" role="status">Loading {pageLabel.toLowerCase()}…</Text>}>
+                {renderContent()}
+              </Suspense>
             </Stack>
           )}
         </div>
@@ -372,6 +408,8 @@ export default function Workspace({ userId, onSignOut }) {
 
   const props = { userId, request, onSignOut, logout, signingOut };
   return capabilities.can_create_organization
-    ? <PlatformSetup {...props} />
+    ? <Suspense fallback={<div className={styles.canvas} role="status">Loading organization setup…</div>}>
+        <PlatformSetup {...props} />
+      </Suspense>
     : <OrganizationWorkspace {...props} />;
 }

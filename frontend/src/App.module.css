@@ -16,28 +16,22 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  isolation: isolate;
   justify-content: space-between;
   gap: 48px;
   padding: clamp(28px, 7vw, 96px);
   overflow: hidden;
   color: #f2f6ff;
-  background: radial-gradient(ellipse at 18% 28%, #213d75, #111d35 67%);
+  background: var(--nexus-sidebar);
 }
 
-.authIntro::before {
-  position: absolute;
-  z-index: -1;
-  inset: 0;
-  background-image:
-    linear-gradient(#d5e5ff14 1px, transparent 1px),
-    linear-gradient(90deg, #d5e5ff14 1px, transparent 1px);
-  background-size: 38px 38px;
-  mask-image: radial-gradient(ellipse at 24% 36%, #000 0%, transparent 78%);
-  content: '';
+.introHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
 }
 
-.authIntro > span {
+.introHeader > span {
   color: #f2f6ff;
 }
 
@@ -46,7 +40,8 @@
   margin-bottom: clamp(0px, 12vh, 100px);
 }
 
-.introCopy h2 {
+.introCopy .introTitle {
+  margin: 0;
   font-size: clamp(2.1rem, 4.3vw, 4rem);
   line-height: 1.03;
   font-weight: 720;
@@ -54,7 +49,7 @@
   text-wrap: balance;
 }
 
-.introCopy p {
+.introCopy p:not(.introTitle) {
   margin-top: 22px;
   max-width: 28rem;
   color: #c8d6f2;
@@ -66,7 +61,7 @@
   display: grid;
   place-items: center;
   padding: clamp(18px, 5vw, 80px);
-  background: #fff;
+  background: var(--nexus-surface);
 }
 
 .authForm {
@@ -94,11 +89,11 @@
     margin: 0;
   }
 
-  .introCopy h2 {
+  .introCopy .introTitle {
     font-size: clamp(1.55rem, 7vw, 2.55rem);
   }
 
-  .introCopy p {
+  .introCopy p:not(.introTitle) {
     margin-top: 10px;
     margin-bottom: 0;
   }
@@ -107,4 +102,13 @@
     align-items: start;
     padding-block: 32px;
   }
+}
+
+.authForm :global(.mantine-Input-input),
+.authForm :global(.mantine-Button-root) {
+  min-height: 46px;
+}
+
+.authForm :global(.mantine-PasswordInput-innerInput) {
+  height: 100%;
 }

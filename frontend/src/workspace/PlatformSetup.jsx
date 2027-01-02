@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Alert, AppShell, Badge, Button, CopyButton, Group, Paper, SimpleGrid, Stack, Text, TextInput, Title } from '@mantine/core';
+import { Alert, AppShell, Badge, Button, Checkbox, CopyButton, Group, Paper, SimpleGrid, Stack, Text, TextInput, Title } from '@mantine/core';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { IconLogout } from '@tabler/icons-react';
 import { errorMessage, SessionExpired } from '../session.js';
-import Brand from './Brand.jsx';
+import WorkspaceHeader from './WorkspaceHeader.jsx';
 import styles from './Workspace.module.css';
 
 const path = '/platform/organizations';
@@ -77,6 +76,10 @@ export default function PlatformSetup({ userId, request, onSignOut, logout, sign
     queryFn: ({ signal }) => request({ url: path, signal }),
     retry: false,
   });
+  const [search, setSearch] = useState('');
+  const [pendingOnly, setPendingOnly] = useState(false);
+  const matchesSearch = (org) => (!pendingOnly || !org.has_owner)
+    && org.name.toLowerCase().includes(search.trim().toLowerCase());
   const [expandedId, setExpandedId] = useState(null);
 
   useEffect(() => {
@@ -95,17 +98,10 @@ export default function PlatformSetup({ userId, request, onSignOut, logout, sign
 
   return (
     <AppShell header={{ height: 64 }} padding={0} classNames={{ header: styles.header, main: styles.main }}>
-      <AppShell.Header>
-        <div className={styles.headerContent}>
-          <Brand />
-          <div className={styles.headerAccount}>
-            <Badge variant="light" color="indigo" tt="none">Platform admin</Badge>
-            <Button variant="subtle" color="dark.3" leftSection={<IconLogout size={17} aria-hidden />}
-              loading={signingOut} onClick={logout}>Sign out</Button>
-          </div>
-        </div>
-      </AppShell.Header>
-      <AppShell.Main>
+      <a className="nexus-skip-link" href="#platform-content">Skip to content</a>
+      <WorkspaceHeader breadcrumbs={['Administration', 'Organization setup']}
+        account={{ userId, request, onSignOut, logout, signingOut, platformAdmin: true }} />
+      <AppShell.Main id="platform-content" tabIndex={-1}>
         <div className={styles.canvas}>
           <Stack gap="xl">
             <div className={styles.pageHeading}>
@@ -119,6 +115,7 @@ export default function PlatformSetup({ userId, request, onSignOut, logout, sign
                   <SetupForm label="Organization name" maxLength={120} button="Create organization"
                     submit={async (name) => {
                       const created = await platformRequest({ url: path, method: 'post', data: { name } });
+                      setSearch('');
                       setExpandedId(created.id);
                       await queryClient.invalidateQueries({ queryKey });
                     }} />
@@ -134,12 +131,21 @@ export default function PlatformSetup({ userId, request, onSignOut, logout, sign
                   <Alert color="red" role="alert">{errorMessage(error, 'Could not load organizations.')}</Alert>
                 )}
                 {data?.length === 0 && <Text size="sm" c="dimmed">No organizations yet.</Text>}
+                {(data?.length > 1 || search || pendingOnly) && (
+                  <Group gap="sm">
+                    <TextInput type="search" aria-label="Search organizations" placeholder="Search organizations"
+                      style={{ flex: '1 1 14rem' }} value={search} onChange={(event) => setSearch(event.currentTarget.value)} />
+                    <Checkbox label="Needs owner" checked={pendingOnly}
+                      onChange={(event) => setPendingOnly(event.currentTarget.checked)} />
+                  </Group>
+                )}
+                {data?.length > 0 && !data.some(matchesSearch) && <Text c="dimmed" role="status">No matching organizations.</Text>}
                 {data?.map((org) => (
-                  <Paper withBorder p="lg" key={org.id}>
+                  <Paper withBorder p="lg" key={org.id} hidden={!matchesSearch(org)}>
                     <Stack gap="sm">
                       <Group justify="space-between" gap="xs">
                         <Title order={3} style={{ overflowWrap: 'anywhere' }}>{org.name}</Title>
-                        <Badge variant="light" tt="none" color={org.has_owner ? 'green' : 'yellow.8'}>
+                        <Badge variant="light" tt="none" color={org.has_owner ? 'teal' : 'orange'}>
                           {org.has_owner ? 'Owner assigned' : 'Pending owner'}
                         </Badge>
                       </Group>
