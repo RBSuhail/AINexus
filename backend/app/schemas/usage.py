@@ -1,5 +1,6 @@
 from datetime import date, datetime
 from decimal import Decimal
+from typing import Literal
 from uuid import UUID
 
 from sqlmodel import Field, SQLModel
@@ -70,3 +71,16 @@ class UsageSummary(SQLModel):
     attempts_without_estimate: int
     recent_requests: list[RequestOut]
     daily: list[DailyUsage] = Field(default_factory=list)
+
+
+class TraceQuery(SQLModel):
+    days: int = Field(default=7, ge=1, le=30)
+    page: int = Field(default=1, ge=1, le=100_000)
+    page_size: int = Field(default=10, ge=1, le=50)
+    search: str = Field(default="", max_length=120)
+    status: Literal["running", "completed", "failed", "cancelled"] | None = None
+
+
+class TracePage(SQLModel):
+    items: list[RequestOut]
+    total: int

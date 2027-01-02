@@ -2,7 +2,7 @@ from datetime import datetime
 from decimal import Decimal
 from uuid import UUID
 
-from sqlalchemy import Date, cast, func, select
+from sqlalchemy import Date, cast, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import col
 
@@ -87,18 +87,83 @@ class UsageRepository:
     async def price_version(self, price_id: UUID) -> ModelPrice | None:
         return await self._session.get(ModelPrice, price_id)
 
+    async def can_read_project(
+        self, organization_id: UUID, project_id: UUID, user_id: UUID
+    ) -> bool:
+        return (
+            await self._session.scalar(
+                select(col(Project.id)).where(
+                    col(Project.id) == project_id,
+                    col(Project.organization_id).in_(self._managed(organization_id, user_id)),
+                )
+            )
+            is not None
+        )
+
+    async def _attempts(
+        self, scope, project_id: UUID, requests: list[GatewayRequest]
+    ) -> list[ProviderAttempt]:
+        if not requests:
+            return []
+        return list(
+            await self._session.scalars(
+                select(ProviderAttempt)
+                .where(
+                    col(ProviderAttempt.organization_id).in_(scope),
+                    col(ProviderAttempt.project_id) == project_id,
+                    col(ProviderAttempt.request_id).in_([row.id for row in requests]),
+                )
+                .order_by(col(ProviderAttempt.request_id), col(ProviderAttempt.number))
+            )
+        )
+
+    async def traces(
+        self,
+        organization_id: UUID,
+        project_id: UUID,
+        user_id: UUID,
+        since: datetime,
+        *,
+        offset: int,
+        limit: int,
+        search: str,
+        status: str | None,
+    ) -> tuple[list[GatewayRequest], list[ProviderAttempt], int]:
+        scope = self._managed(organization_id, user_id)
+        criteria = [
+            col(GatewayRequest.organization_id).in_(scope),
+            col(GatewayRequest.project_id) == project_id,
+            col(GatewayRequest.started_at) >= since,
+        ]
+        if status is not None:
+            criteria.append(col(GatewayRequest.status) == status)
+        if search:
+            criteria.append(
+                or_(
+                    col(GatewayRequest.id).icontains(search, autoescape=True),
+                    col(GatewayRequest.model).icontains(search, autoescape=True),
+                )
+            )
+        total = await self._session.scalar(
+            select(func.count()).select_from(GatewayRequest).where(*criteria)
+        )
+        requests = list(
+            await self._session.scalars(
+                select(GatewayRequest)
+                .where(*criteria)
+                .order_by(col(GatewayRequest.started_at).desc(), col(GatewayRequest.id).desc())
+                .offset(offset)
+                .limit(limit)
+            )
+        )
+        return requests, await self._attempts(scope, project_id, requests), total or 0
+
     async def project_summary(
         self, organization_id: UUID, project_id: UUID, user_id: UUID, since: datetime
     ):
-        scope = self._managed(organization_id, user_id)
-        project = await self._session.scalar(
-            select(col(Project.id)).where(
-                col(Project.id) == project_id, col(Project.organization_id).in_(scope)
-            )
-        )
-        if project is None:
+        if not await self.can_read_project(organization_id, project_id, user_id):
             return None
-
+        scope = self._managed(organization_id, user_id)
         filters = (
             col(GatewayRequest.organization_id).in_(scope),
             col(GatewayRequest.project_id) == project_id,
@@ -139,17 +204,7 @@ class UsageRepository:
                 .limit(25)
             )
         )
-        attempts = list(
-            await self._session.scalars(
-                select(ProviderAttempt)
-                .where(
-                    col(ProviderAttempt.organization_id).in_(scope),
-                    col(ProviderAttempt.project_id) == project_id,
-                    col(ProviderAttempt.request_id).in_([row.id for row in requests]),
-                )
-                .order_by(col(ProviderAttempt.request_id), col(ProviderAttempt.number))
-            )
-        )
+        attempts = await self._attempts(scope, project_id, requests)
         utc_date = cast(func.timezone("UTC", col(GatewayRequest.started_at)), Date)
         daily = (
             await self._session.execute(

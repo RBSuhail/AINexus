@@ -9,7 +9,7 @@ from app.core.model_catalog import configured_models
 from app.core.roles import KEY_MANAGERS
 from app.database.transaction import Transaction
 from app.models.organization import Organization
-from app.models.usage import ModelPrice
+from app.models.usage import GatewayRequest, ModelPrice, ProviderAttempt
 from app.repositories.provider_configs import ProviderConfigRepository
 from app.repositories.usage import UsageRepository
 from app.schemas.usage import (
@@ -19,6 +19,8 @@ from app.schemas.usage import (
     ModelPriceOut,
     ModelPriceSave,
     RequestOut,
+    TracePage,
+    TraceQuery,
     UsageSummary,
 )
 from app.services.organizations import OrganizationService
@@ -97,6 +99,38 @@ class UsageService:
         await self._transaction.commit()
         return ModelPriceOut.model_validate(row)
 
+    @staticmethod
+    def _trace_rows(
+        requests: list[GatewayRequest], attempts: list[ProviderAttempt]
+    ) -> list[RequestOut]:
+        by_request: dict[str, list[AttemptOut]] = defaultdict(list)
+        for attempt in attempts:
+            by_request[attempt.request_id].append(AttemptOut.model_validate(attempt))
+        return [
+            RequestOut.model_validate(row, update={"attempts": by_request[row.id]})
+            for row in requests
+        ]
+
+    async def traces(
+        self, organization_id: UUID, project_id: UUID, user_id: UUID, query: TraceQuery
+    ) -> TracePage:
+        await self._organizations.require_membership(
+            organization_id, user_id, allowed_roles=KEY_MANAGERS
+        )
+        if not await self._repository.can_read_project(organization_id, project_id, user_id):
+            raise NotFound("Project not found")
+        requests, attempts, total = await self._repository.traces(
+            organization_id,
+            project_id,
+            user_id,
+            utcnow() - timedelta(days=query.days),
+            offset=(query.page - 1) * query.page_size,
+            limit=query.page_size,
+            search=query.search.strip(),
+            status=query.status,
+        )
+        return TracePage(items=self._trace_rows(requests, attempts), total=total)
+
     async def project(
         self, organization_id: UUID, project_id: UUID, user_id: UUID, days: int
     ) -> UsageSummary:
@@ -111,9 +145,6 @@ class UsageService:
         totals, attempt_totals, requests, attempts, daily = result
         counts = {row.day: row.requests for row in daily}
         calendar_days = [since.date() + timedelta(days=offset) for offset in range(days + 1)]
-        by_request: dict[str, list[AttemptOut]] = defaultdict(list)
-        for attempt in attempts:
-            by_request[attempt.request_id].append(AttemptOut.model_validate(attempt))
         return UsageSummary(
             requests=totals[0],
             completed=totals[1],
@@ -124,8 +155,5 @@ class UsageService:
             estimated_usd=attempt_totals[0],
             attempts_without_estimate=attempt_totals[1],
             daily=[DailyUsage(day=day, requests=counts.get(day, 0)) for day in calendar_days],
-            recent_requests=[
-                RequestOut.model_validate(row, update={"attempts": by_request[row.id]})
-                for row in requests
-            ],
+            recent_requests=self._trace_rows(requests, attempts),
         )

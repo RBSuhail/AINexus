@@ -5,7 +5,15 @@ from fastapi import APIRouter, Query, Response
 
 from app.dependencies.usage import UsageManagement
 from app.http.auth import CurrentUser
-from app.schemas.usage import BillingOut, BudgetSave, ModelPriceOut, ModelPriceSave, UsageSummary
+from app.schemas.usage import (
+    BillingOut,
+    BudgetSave,
+    ModelPriceOut,
+    ModelPriceSave,
+    TracePage,
+    TraceQuery,
+    UsageSummary,
+)
 
 router = APIRouter(prefix="/organizations/{organization_id}")
 
@@ -19,6 +27,17 @@ async def project_usage(
     days: Annotated[int, Query(ge=1, le=30)] = 7,
 ) -> UsageSummary:
     return await service.project(organization_id, project_id, user.id, days)
+
+
+@router.get("/projects/{project_id}/traces")
+async def project_traces(
+    organization_id: UUID,
+    project_id: UUID,
+    service: UsageManagement,
+    user: CurrentUser,
+    filters: Annotated[TraceQuery, Query()],
+) -> TracePage:
+    return await service.traces(organization_id, project_id, user.id, filters)
 
 
 @router.get("/billing", response_model=BillingOut)
