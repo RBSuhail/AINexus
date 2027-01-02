@@ -8,6 +8,7 @@ from app.models.invitation import Invitation
 from app.models.organization import Membership, Organization
 from app.models.platform_admin import PlatformAdmin
 from app.models.project import Project
+from app.models.prompt import Prompt, PromptVersion
 from app.models.provider_config import ProviderConfig
 from app.models.usage import GatewayRequest, ModelPrice, ProviderAttempt
 from app.models.user import User
@@ -24,6 +25,8 @@ __all__ = [
     "Organization",
     "PlatformAdmin",
     "Project",
+    "Prompt",
+    "PromptVersion",
     "ProviderAttempt",
     "ProviderConfig",
     "RefreshToken",
