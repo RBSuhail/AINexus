@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Alert, Button, Paper, Select, SimpleGrid, Stack, Text, TextInput, Title } from '@mantine/core';
+import { Alert, Badge, Button, Group, Paper, Select, Switch, SimpleGrid, Stack, Text, TextInput, Title } from '@mantine/core';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { errorMessage, SessionExpired } from '../session.js';
 
@@ -34,14 +34,23 @@ function RoutingForm({ policy, models, save }) {
       <Stack>
         <Title order={2}>Model fallback</Title>
         <Text size="sm" c="dimmed">Select nexus-auto in the playground to use this policy.</Text>
-        <Select label="Primary model" placeholder="Routing disabled" data={options}
-          value={primary} clearable disabled={pending} onChange={(value) => {
-            setPrimary(value);
-            if (!value || value === fallback) setFallback(null);
-          }} />
-        <Select label="Fallback model" placeholder="No fallback"
-          data={options.filter((option) => option.value !== primary)}
-          value={fallback} clearable disabled={!primary || pending} onChange={setFallback} />
+        <Group gap="xs" aria-label="Saved routing policy">
+          <Badge variant="light" tt="none">nexus-auto</Badge>
+          <Text size="sm" aria-hidden>→</Text>
+          <Badge variant="outline" tt="none">{policy.primary_model ?? 'Routing disabled'}</Badge>
+          {policy.fallback_model && <><Text size="xs">On eligible failure →</Text>
+            <Badge variant="outline" tt="none">{policy.fallback_model}</Badge></>}
+        </Group>
+        <SimpleGrid cols={{ base: 1, md: 2 }}>
+          <Select label="Primary model" placeholder="Routing disabled" data={options}
+            value={primary} clearable disabled={pending} onChange={(value) => {
+              setPrimary(value);
+              if (!value || value === fallback) setFallback(null);
+            }} />
+          <Select label="Fallback model" placeholder="No fallback"
+            data={options.filter((option) => option.value !== primary)}
+            value={fallback} clearable disabled={!primary || pending} onChange={setFallback} />
+        </SimpleGrid>
         {error && <Alert color="red" role="alert">{error}</Alert>}
         <Button type="submit" loading={pending}>Save routing</Button>
       </Stack>
@@ -50,11 +59,13 @@ function RoutingForm({ policy, models, save }) {
 }
 
 function RateLimitForm({ policy, save }) {
-  const [limit, setLimit] = useState(String(policy.rate_limit_override ?? ''));
+  const [limit, setLimit] = useState(String(policy.rate_limit_override || policy.default_requests_per_minute || 60));
+  const [mode, setMode] = useState(policy.rate_limit_override === null ? 'default'
+    : policy.rate_limit_override === 0 ? 'off' : 'custom');
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
-  const amount = limit === '' ? null : Number(limit);
-  const valid = amount === null || (Number.isInteger(amount) && amount >= 0 && amount <= 2147483647);
+  const amount = mode === 'default' ? null : mode === 'off' ? 0 : Number(limit);
+  const valid = amount === null || (Number.isInteger(amount) && amount >= (mode === 'custom' ? 1 : 0) && amount <= 2147483647);
   const current = policy.requests_per_minute;
 
   async function submit(event) {
@@ -82,10 +93,11 @@ function RateLimitForm({ policy, save }) {
             ? `${current} requests per minute shared by all project keys.`
             : 'Current limit: Off.'}
         </Text>
-        <TextInput label="Requests per minute" type="number" min={0} max={2147483647} step={1}
-          value={limit} onChange={(event) => setLimit(event.currentTarget.value)}
-          placeholder="Use server default" disabled={pending}
-          description={`Enter 0 to turn off the limit. Leave blank to use the server default (${policy.default_requests_per_minute || 'off'}).`} />
+        <Select label="Rate limit mode" value={mode} onChange={setMode} allowDeselect={false} disabled={pending}
+          data={[{ value: 'default', label: `Server default (${policy.default_requests_per_minute || 'off'})` },
+            { value: 'custom', label: 'Custom limit' }, { value: 'off', label: 'Off' }]} />
+        {mode === 'custom' && <TextInput label="Requests per minute" type="number" min={1} max={2147483647} step={1}
+          required value={limit} onChange={(event) => setLimit(event.currentTarget.value)} disabled={pending} />}
         {error && <Alert color="red" role="alert">{error}</Alert>}
         <Button type="submit" loading={pending} disabled={!valid}>Save rate limit</Button>
       </Stack>
@@ -94,11 +106,12 @@ function RateLimitForm({ policy, save }) {
 }
 
 function CacheForm({ ttl, save }) {
-  const [seconds, setSeconds] = useState(String(ttl));
+  const [enabled, setEnabled] = useState(ttl > 0);
+  const [seconds, setSeconds] = useState(String(ttl || 60));
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
-  const amount = seconds === '' ? NaN : Number(seconds);
-  const valid = Number.isInteger(amount) && amount >= 0 && amount <= 3600;
+  const amount = enabled ? Number(seconds) : 0;
+  const valid = Number.isInteger(amount) && amount >= (enabled ? 1 : 0) && amount <= 3600;
 
   async function submit(event) {
     event.preventDefault();
@@ -123,10 +136,12 @@ function CacheForm({ ttl, save }) {
         <Text size="sm">
           {ttl ? `Responses can be reused for ${ttl} seconds by the same gateway key.` : 'Current cache: Off.'}
         </Text>
-        <TextInput label="Keep responses for (seconds)" type="number" min={0} max={3600}
+        <Switch label="Enable response caching" checked={enabled} disabled={pending}
+          onChange={(event) => setEnabled(event.currentTarget.checked)} />
+        {enabled && <TextInput label="Keep responses for (seconds)" type="number" min={1} max={3600}
           step={1} required value={seconds} disabled={pending}
           onChange={(event) => setSeconds(event.currentTarget.value)}
-          description="Enter 0 to turn it off. Cached replies are stored in Redis and apply when a model is selected directly." />
+          description="Caching applies when a model is selected directly." />}
         {error && <Alert color="red" role="alert">{error}</Alert>}
         <Button type="submit" loading={pending} disabled={!valid}>Save cache settings</Button>
       </Stack>
@@ -183,7 +198,7 @@ export default function RoutingSettings({ path, userId, organizationId, request,
   const models = ['nexus-mock'];
   if (providers.data?.encryption_available) {
     for (const provider of providers.data.providers) {
-      if (provider.enabled) models.push(`${provider.provider}/${provider.model}`);
+      if (provider.enabled) models.push(...(provider.gateway_models ?? [`${provider.provider}/${provider.model}`]));
     }
   }
 
