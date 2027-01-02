@@ -1,16 +1,22 @@
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import CheckConstraint, DateTime
+from sqlalchemy import CheckConstraint, DateTime, UniqueConstraint, text
 from sqlmodel import Field, SQLModel
 
 
 class Invitation(SQLModel, table=True):
     __tablename__ = "organization_invitations"
     __table_args__ = (
-        CheckConstraint("role IN ('owner', 'admin', 'developer', 'viewer')", name="invitation_role"),
+        UniqueConstraint("id", name="uq_organization_invitations_id"),
+        CheckConstraint(
+            "role IN ('owner', 'admin', 'developer', 'viewer')", name="invitation_role"
+        ),
     )
 
+    id: UUID | None = Field(
+        default=None, nullable=False, sa_column_kwargs={"server_default": text("gen_random_uuid()")}
+    )
     digest: str = Field(max_length=64, primary_key=True, exclude=True, repr=False)
     organization_id: UUID = Field(foreign_key="organizations.id", index=True, ondelete="CASCADE")
     email: str = Field(max_length=320)

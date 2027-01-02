@@ -1,7 +1,7 @@
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import insert, literal, select, update
+from sqlalchemy import delete, insert, literal, or_, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import col
@@ -41,6 +41,33 @@ class InvitationRepository:
             .order_by(col(Invitation.expires_at).desc(), col(Invitation.digest))
         )
         return list((await self._session.scalars(statement)).all())
+
+    async def revoke_pending(
+        self, organization_id: UUID, user_id: UUID, invitation_id: UUID, now: datetime
+    ) -> bool:
+        permitted = (
+            select(col(Membership.id))
+            .where(
+                col(Membership.organization_id) == col(Invitation.organization_id),
+                col(Membership.user_id) == user_id,
+                col(Membership.role).in_(INVITERS),
+                or_(col(Invitation.role) != Role.ADMIN, col(Membership.role) == Role.OWNER),
+            )
+            .exists()
+        )
+        statement = (
+            delete(Invitation)
+            .where(
+                col(Invitation.id) == invitation_id,
+                col(Invitation.organization_id) == organization_id,
+                col(Invitation.role) != Role.OWNER,
+                col(Invitation.accepted_at).is_(None),
+                col(Invitation.expires_at) > now,
+                permitted,
+            )
+            .returning(col(Invitation.id))
+        )
+        return await self._session.scalar(statement) is not None
 
     async def add_invitation(
         self,

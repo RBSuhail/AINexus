@@ -1,5 +1,6 @@
 from datetime import datetime
 from typing import Annotated
+from uuid import UUID
 
 from pydantic import EmailStr, StringConstraints
 from sqlmodel import Field, SQLModel
@@ -24,6 +25,7 @@ class InvitationAcceptance(SQLModel):
 
 
 class PendingInvitation(SQLModel):
+    id: UUID
     email: str
     role: InvitationRole
     expires_at: datetime

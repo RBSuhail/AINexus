@@ -29,6 +29,18 @@ class InvitationService:
         )
         return await self._invitations.list_pending(organization_id, user_id, utcnow())
 
+    async def revoke_pending(
+        self, organization_id: UUID, user_id: UUID, invitation_id: UUID
+    ) -> None:
+        await self._organizations.require_membership(
+            organization_id, user_id, allowed_roles=INVITERS
+        )
+        if not await self._invitations.revoke_pending(
+            organization_id, user_id, invitation_id, utcnow()
+        ):
+            raise NotFound("Pending invitation not found")
+        await self._transaction.commit()
+
     async def create_invitation(
         self,
         organization_id: UUID,

@@ -27,6 +27,16 @@ async def list_pending_invitations(
     return [PendingInvitation.model_validate(record) for record in records]
 
 
+@router.delete("/organizations/{organization_id}/invitations/{invitation_id}", status_code=204)
+async def revoke_pending_invitation(
+    organization_id: UUID,
+    invitation_id: UUID,
+    invitations: Invitations,
+    user: CurrentUser,
+) -> None:
+    await invitations.revoke_pending(organization_id, user.id, invitation_id)
+
+
 @router.post(
     "/organizations/{organization_id}/invitations",
     response_model=InvitationOut,
