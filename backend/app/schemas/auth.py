@@ -14,3 +14,7 @@ class Token(SQLModel):
     access_token: str = Field(repr=False)
     user_id: UUID
     token_type: Literal["bearer"] = "bearer"
+
+
+class AccountProfile(SQLModel):
+    email: str

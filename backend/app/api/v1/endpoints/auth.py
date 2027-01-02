@@ -1,12 +1,18 @@
 from fastapi import APIRouter, Depends, Request, Response
 
 from app.dependencies.providers import AppSettings, Auth
-from app.http.auth import require_session_origin
+from app.http.auth import AuthenticatedUser, require_session_origin
 from app.http.cookies import COOKIE_NAME, clear_refresh_cookie
 from app.http.responses import token_response
-from app.schemas.auth import Credentials, Token
+from app.schemas.auth import AccountProfile, Credentials, Token
 
 router = APIRouter(prefix="/auth", dependencies=[Depends(require_session_origin)])
+
+
+@router.get("/me", response_model=AccountProfile)
+async def read_profile(user: AuthenticatedUser, response: Response) -> AccountProfile:
+    response.headers["Cache-Control"] = "no-store"
+    return AccountProfile(email=user.email)
 
 
 @router.post("/register", response_model=Token, status_code=201)
