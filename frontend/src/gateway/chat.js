@@ -18,12 +18,35 @@ export async function listGatewayModels({ key, signal }) {
   return data.data.map((model) => model.id);
 }
 
-export async function* streamChat({ key, prompt, model = MOCK_MODEL, signal, onCacheStatus }) {
+export function chatPayload({ prompt, messages, model = MOCK_MODEL, maxTokens }) {
+  return {
+    model,
+    messages: messages ?? [{ role: 'user', content: prompt }],
+    stream: true,
+    stream_options: { include_usage: true },
+    ...(maxTokens ? { max_completion_tokens: maxTokens } : {}),
+  };
+}
+
+export function exportChatCode(options, origin) {
+  const body = JSON.stringify(JSON.stringify(chatPayload(options), null, 2));
+  return [
+    `const response = await fetch(${JSON.stringify(origin + '/v1/chat/completions')}, {`,
+    '  method: "POST",',
+    '  headers: { Authorization: "Bearer " + process.env.NEXUS_API_KEY, "Content-Type": "application/json" },',
+    `  body: ${body},`,
+    '});',
+    'if (!response.ok) throw new Error("Gateway request failed: " + response.status);',
+    'for await (const chunk of response.body.pipeThrough(new TextDecoderStream())) process.stdout.write(chunk);',
+  ].join('\n');
+}
+
+export async function* streamChat({ key, signal, onCacheStatus, onUsage, onModel, ...options }) {
   const response = await fetch('/v1/chat/completions', {
     method: 'POST',
     credentials: 'omit',
     headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ model, messages: [{ role: 'user', content: prompt }], stream: true }),
+    body: JSON.stringify(chatPayload(options)),
     signal,
   });
 
@@ -46,6 +69,8 @@ export async function* streamChat({ key, prompt, model = MOCK_MODEL, signal, onC
         if (data === '[DONE]') return;
         const chunk = JSON.parse(data);
         if (chunk.error) throw new Error(chunk.error.message || 'The provider stream failed.');
+        if (chunk.usage) onUsage?.(chunk.usage);
+        if (chunk.model) onModel?.(chunk.model);
         const text = chunk.choices?.[0]?.delta?.content;
         if (text) yield text;
       }

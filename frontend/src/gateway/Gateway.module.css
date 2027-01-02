@@ -7,7 +7,6 @@
 .panel {
   min-width: 0;
   border-color: var(--nexus-border);
-  box-shadow: 0 2px 8px #142c4f09;
 }
 
 .panelIcon {
@@ -17,7 +16,7 @@
   width: 34px;
   flex: 0 0 auto;
   border-radius: 8px;
-  background: #edf2ff;
+  background: var(--nexus-tint);
   color: var(--nexus-accent);
 }
 
@@ -42,15 +41,28 @@
   min-height: 200px;
   flex: 1;
   gap: 12px;
-  border: 1px dashed #d5dfef;
+  border: 1px dashed var(--nexus-border);
   border-radius: 9px;
-  background: #f9fbff;
-  color: #52627e;
+  background: var(--nexus-inset);
+  color: var(--mantine-color-dimmed);
   padding: 18px;
   text-align: center;
 }
 
+.responseIcon {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  color: var(--nexus-accent);
+  border-radius: 18px;
+  background: var(--nexus-tint);
+  box-shadow: 0 0 0 6px var(--nexus-surface);
+  margin-bottom: 6px;
+}
+
 .responseText {
+  flex: 1;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   line-height: 1.7;
@@ -58,7 +70,7 @@
 
 .responseStatus {
   margin-top: auto;
-  color: #52627e;
+  color: var(--mantine-color-dimmed);
 }
 
 .responseStatus:empty {
@@ -71,6 +83,7 @@
 }
 
 .metricNumber {
+  font-variant-numeric: tabular-nums;
   color: var(--nexus-ink);
   font-size: 1.65rem;
   font-weight: 730;
@@ -94,4 +107,40 @@
   .modelRow {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+.responseStatus:not(:empty) {
+  border-top: 1px solid var(--nexus-border);
+  padding-top: 10px;
+}
+
+.timelineTrack {
+  position: relative;
+  height: 0.45rem;
+  background: var(--nexus-border);
+  overflow: hidden;
+}
+
+.timelineTrack span {
+  position: absolute;
+  height: 100%;
+  background: var(--nexus-accent);
+}
+
+.requestChart {
+  display: flex;
+  gap: clamp(2px, 0.5vw, 8px);
+  height: 7rem;
+  border-bottom: 1px solid var(--nexus-border);
+}
+.requestChart > div {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: flex-end;
+}
+.requestChart > div > div {
+  width: 100%;
+  border-radius: 2px 2px 0 0;
+  background: var(--nexus-accent);
 }
